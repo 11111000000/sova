@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sova — advisory-план</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Sova</h1>
+      <p>Advisory-план. Решения объясняются, автономия выключена.</p>
+    </header>
+
+    <form id="plan-form">
+      <label for="input">PlanRequest JSON</label>
+      <textarea id="input" rows="10" spellcheck="false"></textarea>
+      <button type="submit">Построить план</button>
+      <p id="error" role="alert" hidden></p>
+    </form>
+
+    <section id="plan" hidden>
+      <h2>План</h2>
+      <p id="explanation"></p>
+      <h3>Выбрано</h3>
+      <ul id="selected"></ul>
+      <h3>Отложено</h3>
+      <ul id="deferred"></ul>
+    </section>
+  </main>
+</body>
+</html>

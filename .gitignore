@@ -1,6 +1,10 @@
-node_modules/
-dist/
+backend/_build/
+frontend/node_modules/
+frontend/**/dist/
 coverage/
 .env
 .env.*
 *.log
+result
+/dist/
+/node_modules/

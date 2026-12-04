@@ -1,0 +1,5 @@
+(library
+ (name sova_api)
+ (public_name sova.api)
+ (libraries sova_domain sova_version lwt dream yojson unix))
+

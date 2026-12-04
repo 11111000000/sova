@@ -1,17 +1,26 @@
 {
   "scripts": {
+    "backend-build": {
+      "command": "nix develop -c dune build --root backend"
+    },
+    "backend-test": {
+      "command": "nix develop -c dune runtest --root backend"
+    },
+    "frontend-install": {
+      "command": "npm --prefix frontend install"
+    },
     "typecheck": {
-      "command": "npm run typecheck"
+      "command": "npm --prefix frontend run typecheck"
     },
     "test": {
-      "command": "npm test"
+      "command": "npm --prefix frontend run test"
     },
     "build": {
-      "command": "npm run build"
+      "command": "nix develop -c dune build --root backend && npm --prefix frontend run build"
     },
     "planner": {
       "type": "service",
-      "command": "npm run dev"
+      "command": "nix develop -c dune exec --root backend ./sova_cli/sova.exe -- serve --port 8610"
     }
   }
 }
