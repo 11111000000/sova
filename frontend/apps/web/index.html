@@ -14,20 +14,46 @@
       <p>Advisory-план. Решения объясняются, автономия выключена.</p>
     </header>
 
-    <form id="plan-form">
-      <label for="input">PlanRequest JSON</label>
-      <textarea id="input" rows="10" spellcheck="false"></textarea>
-      <button type="submit">Построить план</button>
+    <section aria-labelledby="plan-heading">
+      <div class="section-head">
+        <h2 id="plan-heading">План по Doska</h2>
+        <button id="refresh" type="button">Обновить</button>
+      </div>
+      <p id="status" role="status">Готов к работе.</p>
       <p id="error" role="alert" hidden></p>
-    </form>
+      <div id="plan" hidden>
+        <p id="explanation"></p>
+        <div class="metrics">
+          <div><span id="selected-count">0</span><small>в работе</small></div>
+          <div><span id="deferred-count">0</span><small>отложено</small></div>
+        </div>
+        <h3>Выбрано</h3>
+        <ul id="selected"></ul>
+        <h3>Отложено</h3>
+        <ul id="deferred"></ul>
+      </div>
+    </section>
 
-    <section id="plan" hidden>
-      <h2>План</h2>
-      <p id="explanation"></p>
-      <h3>Выбрано</h3>
-      <ul id="selected"></ul>
-      <h3>Отложено</h3>
-      <ul id="deferred"></ul>
+    <section aria-labelledby="resources-heading">
+      <h2 id="resources-heading">Токенное окно</h2>
+      <form id="window-form">
+        <div class="grid">
+          <label>Провайдер<input id="provider" value="openai" required /></label>
+          <label>Вид
+            <select id="kind">
+              <option value="five_hour">5 часов</option>
+              <option value="weekly">Неделя</option>
+              <option value="manual">Ручное</option>
+            </select>
+          </label>
+          <label>Начало<input id="starts" type="datetime-local" required /></label>
+          <label>Конец<input id="ends" type="datetime-local" required /></label>
+          <label>Ёмкость<input id="capacity" type="number" min="1" value="100000" required /></label>
+        </div>
+        <button type="submit">Сохранить окно</button>
+      </form>
+      <h3>Окна</h3>
+      <ul id="windows" aria-live="polite"></ul>
     </section>
   </main>
 </body>

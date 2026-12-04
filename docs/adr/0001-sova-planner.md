@@ -50,7 +50,7 @@ Doska уже даёт модель обязательств, приёмки и �
 |---|---|
 | TaskSource | чтение задач из Doska, Jira, Linear, GitHub Projects |
 | TaskProjection | нормализованная проекция задачи |
-| Resource Ledger | токенные окна, остатки, расход и неопределённость |
+| Resource Ledger | токенные окна, остатки, usage events, policy и неопределённость |
 | Human Calendar | opt-in окна внимания и недоступности |
 | Policy Engine | приоритеты, резервы, WIP, правила вытеснения |
 | Planner | построение и пересчёт PlanVersion |
@@ -72,7 +72,22 @@ Doska уже даёт модель обязательств, приёмки и �
 
 ## Первый срез
 
-Первый TaskSource — Doska через `GET /api/v1/tasks/mine`.
+Первый TaskSource — Doska через `GET /api/v1/tasks/mine`. Конфигурация живого
+источника берётся из `DOSKA_URL` и `DOSKA_TOKEN`; токен не попадает в argv.
+
+Resource Ledger в MVP хранит состояние в JSON-файле с атомарной записью и
+`flock`. Для solo-профиля этого достаточно; перенос в SQLite или PostgreSQL —
+отдельное решение, когда появится многопользовательский доступ.
+
+Основные endpoints:
+
+- `POST /api/v1/plan` — synthetic advisory-план;
+- `GET /api/v1/doska/tasks` — живая проекция задач Doska;
+- `GET /api/v1/doska/plan` — план по живым задачам и ledger;
+- `GET /api/v1/resources/ledger` — текущие окна и policy;
+- `POST /api/v1/resources/windows` — добавить ресурсное окно;
+- `POST /api/v1/resources/usage` — зафиксировать расход;
+- `POST /api/v1/resources/policy` — обновить policy.
 
 Первый Planner на OCaml — advisory. Он отбирает открытые задачи, сортирует их по приоритету, сроку и доступному бюджету, сохраняет P0/P1-резерв от расходования задачами P2/P3 и объясняет выбор через reason codes. TypeScript-фронтенд только показывает план; бизнес-правила планирования не дублируются в DOM.
 
@@ -108,6 +123,8 @@ Doska уже даёт модель обязательств, приёмки и �
 3. Doska-адаптер нормализует `tasks/mine`.
 4. Planner объясняет выбор задач reason codes.
 5. PlanVersion не запускает агентов.
+6. Resource Ledger сохраняет окна и usage events идемпотентно.
+7. HTTP contract test проверяет live Doska-адаптер на fake server.
 
 ## Открытые вопросы
 

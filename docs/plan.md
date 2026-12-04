@@ -17,10 +17,19 @@
 
 ## 2. Ресурсы
 
-- ручные токенные окна;
+- Resource Ledger с JSON-файлом, atomic write и flock;
+- ручные токенные окна `five_hour`, `weekly`, `manual`;
 - фактические usage events;
 - защищённый резерв P0/P1;
+- policy через API;
 - честное отображение неопределённости.
+
+## 2.1 Интеграция Doska
+
+- `GET /api/v1/doska/tasks`;
+- `GET /api/v1/doska/plan`;
+- конфигурация из `DOSKA_URL` и `DOSKA_TOKEN`;
+- fake-server contract test в `dune runtest`.
 
 ## 3. Human attention
 

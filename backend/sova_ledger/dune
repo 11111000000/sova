@@ -1,0 +1,4 @@
+(library
+ (name sova_ledger)
+ (public_name sova.ledger)
+ (libraries sova_domain yojson unix))

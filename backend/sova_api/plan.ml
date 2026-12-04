@@ -73,13 +73,21 @@ let tasks json =
 
 let window json =
   let open Result in
+  let* kind_value = Json.string_field json "kind" in
+  let* kind =
+    match kind_value with
+    | "five_hour" -> Ok Five_hour
+    | "weekly" -> Ok Weekly
+    | "manual" -> Ok Manual
+    | _ -> Error "kind: ожидалось five_hour | weekly | manual"
+  in
   let* id = Json.string_field json "id" in
   let* provider = Json.string_field json "provider" in
   let* starts_at = Json.float_field json "starts_at" in
   let* ends_at = Json.float_field json "ends_at" in
   let* capacity_tokens = Json.float_field json "capacity_tokens" in
   let* used_tokens = Json.optional_float_field json "used_tokens" in
-  Ok { id; provider; starts_at; ends_at; capacity_tokens; used_tokens }
+  Ok { id; provider; kind; starts_at; ends_at; capacity_tokens; used_tokens }
 
 let windows json =
   let open Result in
@@ -160,6 +168,25 @@ let planned_task_to_json task =
 let deferred_task_to_json deferred =
   `Assoc [ ("task", planned_task_to_json deferred.planned); ("reason", `String deferred.reason) ]
 
+let task_projection_to_json (task : Sova_domain.Types.task_projection) =
+  let optional_string = function
+    | Some value -> `String value
+    | None -> `Null
+  in
+  `Assoc
+    [
+      ("source", `String (Sova_domain.Types.source_to_string task.source));
+      ("external_id", `String task.external_id);
+      ("ref", `String task.ref);
+      ("title", `String task.title);
+      ("priority", `String (Sova_domain.Types.priority_to_string task.priority));
+      ("status", `String (Sova_domain.Types.status_to_string task.status));
+      ("due_at", optional_float_json task.due_at);
+      ("token_p50", optional_float_json task.token_p50);
+      ("token_p80", optional_float_json task.token_p80);
+      ("assignee_id", optional_string task.assignee_id);
+    ]
+
 let plan_to_json plan =
   `Assoc
     [
@@ -187,4 +214,3 @@ let build json =
   let* windows = windows json in
   let* policy = policy json in
   Ok (Sova_domain.Plan.build_advisory_plan ~tasks ~windows ~policy ~now)
-
