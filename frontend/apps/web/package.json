@@ -1,0 +1,10 @@
+{
+  "name": "@sova/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Минималистичный vanilla-фронтенд Sova.",
+  "scripts": {
+    "serve": "python3 -m http.server 8610 --directory ."
+  }
+}

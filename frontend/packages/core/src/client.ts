@@ -1,0 +1,50 @@
+import type { PlanVersion } from "./types.js";
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export interface SovaClientOptions {
+  baseUrl: string;
+  fetchImpl?: typeof fetch;
+}
+
+export class SovaClient {
+  private readonly baseUrl: string;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(options: SovaClientOptions) {
+    this.baseUrl = options.baseUrl.replace(/\/$/, "");
+    this.fetchImpl = options.fetchImpl ?? fetch;
+  }
+
+  async version(): Promise<Result<Record<string, unknown>>> {
+    return this.requestJson("/api/v1/version");
+  }
+
+  async plan(input: unknown): Promise<Result<PlanVersion>> {
+    return this.requestJson<PlanVersion>("/api/v1/plan", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  }
+
+  private async requestJson<T>(
+    path: string,
+    init?: RequestInit,
+  ): Promise<Result<T>> {
+    try {
+      const response = await this.fetchImpl(`${this.baseUrl}${path}`, init);
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof body === "object" && body !== null && "error" in body
+            ? String((body as { error: unknown }).error)
+            : `HTTP ${response.status}`;
+        return { ok: false, error: message };
+      }
+      return { ok: true, value: body as T };
+    } catch (error) {
+      return { ok: false, error: String(error) };
+    }
+  }
+}

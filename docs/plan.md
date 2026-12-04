@@ -3,9 +3,9 @@
 ## 0. Каркас
 
 - репозиторий `Sova`;
-- TypeScript + Node 22;
+- OCaml 5-бэкенд и TypeScript-фронт;
 - домен advisory-планирования;
-- CLI `sova plan`;
+- API `/api/v1/plan` и CLI `sova serve`;
 - тесты правил приоритета и резерва.
 
 ## 1. Doska TaskSource

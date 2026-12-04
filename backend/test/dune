@@ -1,0 +1,4 @@
+(tests
+ (names domain_test doska_client_test)
+ (modules domain_test doska_client_test)
+ (libraries sova_domain sova_doska alcotest))

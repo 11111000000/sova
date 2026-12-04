@@ -1,0 +1,6 @@
+(executable
+ (name sova)
+ (public_name sova)
+ (package sova)
+ (libraries sova_api cmdliner))
+

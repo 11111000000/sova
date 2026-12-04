@@ -1,0 +1,11 @@
+(lang dune 3.0)
+(name sova)
+(generate_opam_files true)
+
+(package
+ (name sova)
+ (synopsis "Sova — планировщик ритма работы с AI")
+ (description
+  "Sova Planner превращает обязательства из внешних источников в advisory-план с учётом приоритетов, токенных окон и внимания человека.")
+ (depends
+  (ocaml (>= "5.0"))))
