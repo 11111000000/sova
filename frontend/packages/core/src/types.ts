@@ -26,3 +26,30 @@ export interface PlanVersion {
   deferred_tasks: DeferredTask[];
   explanation: string;
 }
+
+export type WindowKind = "five_hour" | "weekly" | "manual";
+
+export interface ResourceWindow {
+  id: string;
+  provider: string;
+  kind: WindowKind;
+  starts_at: number;
+  ends_at: number;
+  capacity_tokens: number;
+  used_tokens?: number;
+  remaining_tokens?: number;
+}
+
+export interface ResourcePolicy {
+  max_active_tasks: number;
+  protected_tokens: number;
+  default_token_p50: number;
+  default_token_p80: number;
+}
+
+export interface ResourceLedger {
+  version: 1;
+  windows: ResourceWindow[];
+  usage_events: unknown[];
+  policy: ResourcePolicy;
+}

@@ -1,4 +1,9 @@
 (tests
- (names domain_test doska_client_test)
- (modules domain_test doska_client_test)
- (libraries sova_domain sova_doska alcotest))
+ (names domain_test doska_client_test ledger_test)
+ (modules domain_test doska_client_test ledger_test)
+ (libraries sova_domain sova_doska sova_ledger alcotest))
+
+(rule
+ (alias runtest)
+ (action
+  (run bash %{dep:api_contract_test.sh} %{exe:../sova_cli/sova.exe})))

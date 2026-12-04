@@ -1,0 +1,166 @@
+open Sova_domain.Types
+
+let ( let* ) result f = Result.bind result f
+
+let optional_float = function
+  | Some value -> `Float value
+  | None -> `Null
+
+let optional_string = function
+  | Some value -> `String value
+  | None -> `Null
+
+let member name json = Yojson.Safe.Util.member name json
+
+let string_field json name =
+  match member name json with
+  | `String value -> Ok value
+  | _ -> Error (name ^ ": ожидалась строка")
+
+let optional_string_field json name =
+  match member name json with
+  | `Null -> Ok None
+  | `String value -> Ok (Some value)
+  | _ -> Error (name ^ ": ожидалась строка или null")
+
+let float_field json name =
+  match member name json with
+  | `Float value -> Ok value
+  | `Int value -> Ok (float_of_int value)
+  | _ -> Error (name ^ ": ожидалось число")
+
+let optional_float_field json name =
+  match member name json with
+  | `Null -> Ok None
+  | `Float value -> Ok (Some value)
+  | `Int value -> Ok (Some (float_of_int value))
+  | _ -> Error (name ^ ": ожидалось число или null")
+
+let int_field json name =
+  match member name json with
+  | `Int value -> Ok value
+  | _ -> Error (name ^ ": ожидалось целое число")
+
+let array_field json name =
+  match member name json with
+  | `List items -> Ok items
+  | `Null -> Ok []
+  | _ -> Error (name ^ ": ожидался массив")
+
+let window_kind = function
+  | `String "five_hour" -> Ok Five_hour
+  | `String "weekly" -> Ok Weekly
+  | `String "manual" -> Ok Manual
+  | _ -> Error "kind: ожидалось five_hour | weekly | manual"
+
+let parse_window json =
+  let open Result in
+  let* id = string_field json "id" in
+  let* provider = string_field json "provider" in
+  let* kind_value = string_field json "kind" in
+  let* kind = window_kind (`String kind_value) in
+  let* starts_at = float_field json "starts_at" in
+  let* ends_at = float_field json "ends_at" in
+  let* capacity_tokens = float_field json "capacity_tokens" in
+  let* used_tokens = optional_float_field json "used_tokens" in
+  Ok { id; provider; kind; starts_at; ends_at; capacity_tokens; used_tokens }
+
+let parse_usage json =
+  let open Result in
+  let* id = string_field json "id" in
+  let* provider = string_field json "provider" in
+  let* source = string_field json "source" in
+  let* external_id = string_field json "external_id" in
+  let* window_id = optional_string_field json "window_id" in
+  let* started_at = float_field json "started_at" in
+  let* ended_at = float_field json "ended_at" in
+  let* input_tokens = float_field json "input_tokens" in
+  let* output_tokens = float_field json "output_tokens" in
+  let* result = string_field json "result" in
+  Ok { id; provider; source; external_id; window_id; started_at; ended_at; input_tokens; output_tokens; result }
+
+let parse_policy json =
+  let open Result in
+  let* max_active_tasks = int_field json "max_active_tasks" in
+  let* protected_tokens = float_field json "protected_tokens" in
+  let* default_token_p50 = float_field json "default_token_p50" in
+  let* default_token_p80 = float_field json "default_token_p80" in
+  Ok { max_active_tasks; protected_tokens; default_token_p50; default_token_p80 }
+
+let fold_results parser items =
+  List.fold_left
+    (fun outcome item ->
+      match (outcome, parser item) with
+      | Ok values, Ok value -> Ok (value :: values)
+      | Error error, _ -> Error error
+      | _, Error error -> Error error)
+    (Ok []) items
+  |> Result.map List.rev
+
+let parse_ledger json =
+  let open Result in
+  let* version =
+    match member "version" json with
+    | `Int value when value = 1 -> Ok 1
+    | `Null -> Ok 1
+    | _ -> Error "version: поддерживается только ledger v1"
+  in
+  let* window_items = array_field json "windows" in
+  let* windows = fold_results parse_window window_items in
+  let* usage_items = array_field json "usage_events" in
+  let* usage_events = fold_results parse_usage usage_items in
+  let policy =
+    match member "policy" json with
+    | `Assoc _ -> parse_policy (member "policy" json)
+    | `Null -> Ok Ledger.default_policy
+    | _ -> Error "policy: ожидался объект"
+  in
+  let* policy = policy in
+  Ok { version; windows; usage_events; policy }
+
+let policy_to_json (policy : policy) : Yojson.Safe.t =
+  `Assoc
+    [
+      ("max_active_tasks", `Int policy.max_active_tasks);
+      ("protected_tokens", `Float policy.protected_tokens);
+      ("default_token_p50", `Float policy.default_token_p50);
+      ("default_token_p80", `Float policy.default_token_p80);
+    ]
+
+let window_to_json (window : resource_window) : Yojson.Safe.t =
+  `Assoc
+    [
+      ("id", `String window.id);
+      ("provider", `String window.provider);
+      ("kind", `String (Sova_domain.Types.window_kind_to_string window.kind));
+      ("starts_at", `Float window.starts_at);
+      ("ends_at", `Float window.ends_at);
+      ("capacity_tokens", `Float window.capacity_tokens);
+      ("used_tokens", optional_float window.used_tokens);
+      ("remaining_tokens", `Float (Ledger.remaining_tokens window));
+    ]
+
+let usage_to_json (usage : usage_event) : Yojson.Safe.t =
+  `Assoc
+    [
+      ("id", `String usage.id);
+      ("provider", `String usage.provider);
+      ("source", `String usage.source);
+      ("external_id", `String usage.external_id);
+      ("window_id", optional_string usage.window_id);
+      ("started_at", `Float usage.started_at);
+      ("ended_at", `Float usage.ended_at);
+      ("input_tokens", `Float usage.input_tokens);
+      ("output_tokens", `Float usage.output_tokens);
+      ("total_tokens", `Float (Ledger.total_tokens usage));
+      ("result", `String usage.result);
+    ]
+
+let ledger_to_json (ledger : ledger) : Yojson.Safe.t =
+  `Assoc
+    [
+      ("version", `Int ledger.version);
+      ("windows", `List (List.map window_to_json ledger.windows));
+      ("usage_events", `List (List.map usage_to_json ledger.usage_events));
+      ("policy", policy_to_json ledger.policy);
+    ]

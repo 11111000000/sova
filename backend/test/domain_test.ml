@@ -17,7 +17,7 @@ let task ?(status = Todo) ?(priority = P2) ?(token_p80 = 2000.0) ref =
   }
 
 let window ?(capacity = 10000.0) () =
-  { id = "w1"; provider = "test"; starts_at = now -. 3600.0; ends_at = now +. 3600.0; capacity_tokens = capacity; used_tokens = None }
+  { id = "w1"; provider = "test"; kind = Manual; starts_at = now -. 3600.0; ends_at = now +. 3600.0; capacity_tokens = capacity; used_tokens = None }
 
 let policy ?(protected = 0.0) () =
   { max_active_tasks = 3; protected_tokens = protected; default_token_p50 = 1000.0; default_token_p80 = 2000.0 }

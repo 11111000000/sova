@@ -1,4 +1,4 @@
-import type { PlanVersion } from "./types.js";
+import type { PlanVersion, ResourceLedger, ResourcePolicy, ResourceWindow } from "./types.js";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -25,6 +25,34 @@ export class SovaClient {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(input),
+    });
+  }
+
+  async doskaTasks(): Promise<Result<{ count: number; items: unknown[] }>> {
+    return this.requestJson("/api/v1/doska/tasks");
+  }
+
+  async doskaPlan(): Promise<Result<PlanVersion>> {
+    return this.requestJson("/api/v1/doska/plan");
+  }
+
+  async ledger(): Promise<Result<ResourceLedger>> {
+    return this.requestJson("/api/v1/resources/ledger");
+  }
+
+  async addWindow(window: Omit<ResourceWindow, "remaining_tokens" | "used_tokens">): Promise<Result<ResourceWindow>> {
+    return this.requestJson<ResourceWindow>("/api/v1/resources/windows", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(window),
+    });
+  }
+
+  async setPolicy(policy: ResourcePolicy): Promise<Result<ResourcePolicy>> {
+    return this.requestJson<ResourcePolicy>("/api/v1/resources/policy", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(policy),
     });
   }
 

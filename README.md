@@ -28,10 +28,12 @@
 ## Первый срез
 
 - `backend/sova_domain` — OCaml-домен: проекция задачи, приоритет, advisory-план.
-- `backend/sova_api` — HTTP-адаптер `/api/v1/plan`.
-- `backend/sova_cli` — минимальный CLI `sova serve` и `sova version`.
+- `backend/sova_ledger` — Resource Ledger: окна, usage events и policy.
+- `backend/sova_doska` — TaskSource Doska.
+- `backend/sova_api` — HTTP-адаптер `/api/v1/plan`, `/api/v1/doska/*` и `/api/v1/resources/*`.
+- `backend/sova_cli` — CLI `sova serve` и `sova version`.
 - `frontend/packages/core` — TypeScript-типы, клиент и форматирование.
-- `frontend/apps/web` — минимальный vanilla-фронтенд.
+- `frontend/apps/web` — advisory-UI: живой план Doska и окна ресурсов.
 
 ## Запуск
 
@@ -43,6 +45,31 @@ npm --prefix frontend run typecheck
 npm --prefix frontend run test
 nix develop -c dune exec --root backend ./sova_cli/sova.exe -- serve --port 8610
 ```
+
+### Resource Ledger
+
+Состояние по умолчанию:
+
+```sh
+~/.local/state/sova/resource-ledger.json
+```
+
+Переопределение:
+
+```sh
+SOVA_LEDGER_PATH=/path/to/resource-ledger.json sova serve
+```
+
+Основные endpoints:
+
+- `GET /api/v1/resources/ledger`
+- `POST /api/v1/resources/windows`
+- `POST /api/v1/resources/usage`
+- `POST /api/v1/resources/policy`
+- `GET /api/v1/doska/tasks`
+- `GET /api/v1/doska/plan`
+
+Doska-конфигурация берётся только из окружения: `DOSKA_URL`, `DOSKA_TOKEN`.
 
 ## Документы
 

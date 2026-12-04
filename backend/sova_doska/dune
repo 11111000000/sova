@@ -1,4 +1,4 @@
 (library
  (name sova_doska)
  (public_name sova.doska)
- (libraries sova_domain yojson unix))
+ (libraries sova_domain yojson lwt.unix))

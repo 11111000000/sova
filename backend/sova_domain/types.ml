@@ -12,6 +12,8 @@ type status =
 
 type source = Doska | Jira | Linear | Github_projects
 
+type window_kind = Five_hour | Weekly | Manual
+
 type task_projection = {
   source : source;
   external_id : string;
@@ -28,6 +30,7 @@ type task_projection = {
 type resource_window = {
   id : string;
   provider : string;
+  kind : window_kind;
   starts_at : float;
   ends_at : float;
   capacity_tokens : float;
@@ -39,6 +42,26 @@ type policy = {
   protected_tokens : float;
   default_token_p50 : float;
   default_token_p80 : float;
+}
+
+type usage_event = {
+  id : string;
+  provider : string;
+  source : string;
+  external_id : string;
+  window_id : string option;
+  started_at : float;
+  ended_at : float;
+  input_tokens : float;
+  output_tokens : float;
+  result : string;
+}
+
+type ledger = {
+  version : int;
+  windows : resource_window list;
+  usage_events : usage_event list;
+  policy : policy;
 }
 
 type planned_task = {
@@ -85,3 +108,8 @@ let status_to_string = function
   | In_review -> "in_review"
   | Done -> "done"
   | Cancelled -> "cancelled"
+
+let window_kind_to_string = function
+  | Five_hour -> "five_hour"
+  | Weekly -> "weekly"
+  | Manual -> "manual"

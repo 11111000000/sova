@@ -3,22 +3,8 @@ open Sova_domain.Types
 let ( let* ) result f = Result.bind result f
 
 (* Doska отдаёт задачи по HTTP, но тяжёлый OCaml HTTP-клиент не нужен для
-   первого TaskSource. Запрос уходит через curl; токен читается curl-конфигом
-   из stdin, поэтому не попадает в argv и в логи процессов. *)
-let read_all fd =
-  let buffer = Buffer.create 4096 in
-  let chunk = Bytes.create 4096 in
-  let rec loop () =
-    match Unix.read fd chunk 0 (Bytes.length chunk) with
-    | 0 -> ()
-    | n ->
-        Buffer.add_subbytes buffer chunk 0 n;
-        loop ()
-    | exception Unix.Unix_error (Unix.EINTR, _, _) -> loop ()
-  in
-  loop ();
-  Buffer.contents buffer
-
+   первого TaskSource. curl получает токен через stdin-конфиг, поэтому секрет
+   не попадает в argv и в логи процессов. *)
 let config_of token =
   let escape value =
     let buffer = Buffer.create (String.length value) in
@@ -34,43 +20,18 @@ let config_of token =
   Printf.sprintf "header = \"Authorization: Bearer %s\"\n" (escape token)
 
 let run ~url ~token =
-  let in_r, in_w = Unix.pipe () in
-  let out_r, out_w = Unix.pipe () in
-  let err_r, err_w = Unix.pipe () in
-  List.iter Unix.set_close_on_exec [ in_w; out_r; err_r ];
   let argv =
     [|
       "curl"; "--silent"; "--show-error"; "--fail-with-body"; "--max-time"; "30";
       "--config"; "-"; "--get"; "--data-urlencode"; "limit=100"; "--url"; url;
     |]
   in
-  let env =
-    [| "PATH=" ^ (match Sys.getenv_opt "PATH" with Some path -> path | None -> "/usr/bin:/bin") |]
-  in
-  let pid = Unix.create_process_env "curl" argv env in_r out_w err_w in
-  Unix.close in_r;
-  Unix.close out_w;
-  Unix.close err_r;
-  (try
-     let config = Bytes.of_string (config_of token) in
-     let length = Bytes.length config in
-     let written = ref 0 in
-     while !written < length do
-       let n = Unix.write in_w config !written (length - !written) in
-       written := !written + n
-     done
-   with Unix.Unix_error _ -> ());
-  Unix.close in_w;
-  let body = read_all out_r in
-  let errors = read_all err_r in
-  let status = snd (Unix.waitpid [] pid) in
-  Unix.close out_r;
-  Unix.close err_r;
-  match status with
-  | Unix.WEXITED 0 -> Ok body
-  | Unix.WEXITED code -> Error (Printf.sprintf "curl завершился с кодом %d: %s" code (String.trim errors))
-  | Unix.WSIGNALED signal -> Error (Printf.sprintf "curl убит сигналом %d" signal)
-  | Unix.WSTOPPED signal -> Error (Printf.sprintf "curl остановлен сигналом %d" signal)
+  let env = [| "PATH=" ^ (match Sys.getenv_opt "PATH" with Some path -> path | None -> "/usr/bin:/bin") |] in
+  Lwt.catch
+    (fun () ->
+      Lwt_process.pmap ~timeout:30.0 ~env ("curl", argv) (config_of token)
+      |> Lwt.map (fun body -> Ok body))
+    (fun error -> Lwt.return (Error (Printexc.to_string error)))
 
 let base_url_of = function
   | "" -> "http://127.0.0.1:8500"
@@ -129,8 +90,8 @@ let parse_task json =
     match Yojson.Safe.Util.member "due_at" json with
     | `Null -> Ok None
     | `String value ->
-        (* Первый срез не парсит ISO-даты: Sova не должна изобретать точность.
-           Срок будет подключён после общего Time-модуля и теста календаря. *)
+        (* ISO-даты приходят в следующем срезе Time-модуля; сейчас нельзя
+           изобретать точность календарного планирования. *)
         let _ = value in
         Ok None
     | `Float value -> Ok (Some value)
@@ -175,5 +136,8 @@ let parse_tasks body =
 
 let list_tasks ~base_url ~token =
   let url = Printf.sprintf "%s/api/v1/tasks/mine" (base_url_of base_url) in
-  let* body = run ~url ~token in
-  parse_tasks body
+  Lwt.bind (run ~url ~token) (fun outcome ->
+      Lwt.return
+        (match outcome with
+         | Ok body -> parse_tasks body
+         | Error error -> Error error))
