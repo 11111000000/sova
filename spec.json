@@ -188,12 +188,12 @@
         "kind": "madr",
         "path": "docs/handoff.md",
         "section": null,
-        "digest": "6f7bd1285b7953b4adc3e23170ac72d398050f462a8c71016cc7fda9556d6179",
+        "digest": "89dd63bf6351618d76ba1112a3ac19a247d61bcc831d2a36c24e680412c33844",
         "review": {
           "by": "Peter",
-          "reason": "handoff дополнен списком активных claims, mathc-командами и правилом не коммитить .math evidence; содержание соответствует принятому решению D-SOVA-008",
-          "at": 1796462300,
-          "previous_digest": "e829572c5d507da82dd756a9d6a83825e5fbd444229136fd5b14cac374e5d212"
+          "reason": "handoff обновлён под same-origin UI и новые claims",
+          "at": 1796470927,
+          "previous_digest": "6f7bd1285b7953b4adc3e23170ac72d398050f462a8c71016cc7fda9556d6179"
         }
       },
       "owner": "Peter",
