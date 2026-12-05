@@ -4,30 +4,35 @@ let respond ?(status = `OK) json =
 let error_json message =
   `Assoc [ ("status", `String "error"); ("error", `String message) ]
 
+let ( let* ) promise callback = Lwt.bind promise callback
+
 let config () =
   let base_url =
     match Sys.getenv_opt "DOSKA_URL" with
     | Some value when String.trim value <> "" -> Some (String.trim value)
     | _ -> None
   in
-  let token =
-    match Sys.getenv_opt "DOSKA_TOKEN" with
-    | Some value when String.trim value <> "" -> Some (String.trim value)
-    | _ -> None
-  in
-  match (base_url, token) with
-  | Some base_url, Some token -> Ok (base_url, token)
-  | _ -> Error "нужны DOSKA_URL и DOSKA_TOKEN"
+  match base_url with
+  | Some base_url -> Ok base_url
+  | None -> Error "нужен DOSKA_URL"
+
+(* Токен всегда пользовательский: Sova не действует от служебной учётки,
+   поэтому Doska видит и проверяет того же человека, который открыл UI. *)
+let user_token request =
+  match Auth.token request with
+  | Some token -> Ok token
+  | None -> Error "вход через Mattermost не выполнен"
 
 let tasks : Dream.handler =
  fun _request ->
   match config () with
   | Error message ->
       respond ~status:`Service_Unavailable (error_json message)
-  | Ok (base_url, token) ->
-      Lwt.bind
-        (Sova_doska.Client.list_tasks ~base_url ~token)
-        (fun outcome ->
+  | Ok base_url -> (
+      match user_token _request with
+      | Error message -> respond ~status:`Unauthorized (error_json message)
+      | Ok token ->
+          let* outcome = Sova_doska.Client.list_tasks ~base_url ~token in
           match outcome with
           | Ok tasks ->
               respond
@@ -39,17 +44,19 @@ let tasks : Dream.handler =
                       `List (List.map Plan.task_projection_to_json tasks) );
                   ])
           | Error message ->
-              respond ~status:`Bad_Gateway (error_json ("Doska недоступен: " ^ message)))
+              respond ~status:`Bad_Gateway (error_json ("Doska недоступен: " ^ message))
+      )
 
 let plan : Dream.handler =
  fun _request ->
   match config () with
   | Error message ->
       respond ~status:`Service_Unavailable (error_json message)
-  | Ok (base_url, token) ->
-      Lwt.bind
-        (Sova_doska.Client.list_tasks ~base_url ~token)
-        (fun outcome ->
+  | Ok base_url -> (
+      match user_token _request with
+      | Error message -> respond ~status:`Unauthorized (error_json message)
+      | Ok token ->
+          let* outcome = Sova_doska.Client.list_tasks ~base_url ~token in
           match outcome with
           | Error message ->
               respond ~status:`Bad_Gateway (error_json ("Doska недоступен: " ^ message))

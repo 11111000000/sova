@@ -75,7 +75,10 @@ SOVA_LEDGER_PATH=/path/to/resource-ledger.json sova serve
 - `GET /api/v1/doska/tasks`
 - `GET /api/v1/doska/plan`
 
-Doska-конфигурация берётся только из окружения: `DOSKA_URL`, `DOSKA_TOKEN`.
+Doska-конфигурация сервера — только `DOSKA_URL`. Данные Sova получает
+от пользовательского bearer-токена: вход через Mattermost выполняет Doska,
+после чего токен возвращается во Sova в URL-фрагменте и передается в
+`Authorization`.
 
 ## Документы
 

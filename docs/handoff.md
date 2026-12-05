@@ -34,7 +34,8 @@
 - **Первый TaskSource:** Doska.
 - **Ledger:** локальный JSON v1, atomic write, `flock`.
 - **Хранилище по умолчанию:** `~/.local/state/sova/resource-ledger.json`.
-- **Конфиг Doska:** `DOSKA_URL` и `DOSKA_TOKEN`, только окружение.
+- **Конфиг Doska:** `DOSKA_URL`, только окружение; bearer-токен —
+  пользовательский и приходит с запросом после входа через Mattermost.
 - **Paseo:** проект `Sova` (`prj_22bf540a72502e8b`), workspace «Каркас Sova
   Planner» (`wks_8cdcc3b0653dc2d7`).
 
@@ -114,13 +115,11 @@ npm --prefix frontend run build
 
 ```sh
 export DOSKA_URL="..."
-export DOSKA_TOKEN="..."
 ```
 
-Не записывай значения в репозиторий и не печатай токен. Если файлов
-`~/.doska/url` и `~/.doska/token` нет, live-проверку Doska не имитируй: она
-остаётся неподтверждённой. Fake-server contract test проверяет форму
-интеграции, но не живой доступ.
+Не записывай токены в репозиторий и не печатай их. Live-проверку Doska через
+UI не имитируй: она подтверждается только входом человека. Fake-server
+contract test проверяет форму интеграции, но не живой доступ.
 
 ## Как работать по math-coding
 

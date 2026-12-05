@@ -162,11 +162,12 @@ SOVA_LEDGER_PATH=/path/to/resource-ledger.json
 
 ```sh
 DOSKA_URL
-DOSKA_TOKEN
 ```
 
-Токен передаётся curl через stdin-конфиг и не попадает в argv. Sova читает
-Doska read-only. Она не меняет статусы и не пересчитывает git-факты.
+Сервер не имеет служебного `DOSKA_TOKEN`: запрос идет от пользователя,
+вошедшего в Doska через Mattermost. Токен передается curl через stdin-конфиг
+и не попадает в argv. Sova читает Doska read-only. Она не меняет статусы
+и не пересчитывает git-факты.
 
 ## Правила границ
 

@@ -14,7 +14,15 @@
       <p>Advisory-план. Решения объясняются, автономия выключена.</p>
     </header>
 
-    <section aria-labelledby="plan-heading">
+    <section id="auth" aria-labelledby="auth-heading">
+      <div class="section-head">
+        <h2 id="auth-heading">Вход</h2>
+      </div>
+      <p id="auth-status">Sova использует учётку Doska. Вход выполняет Mattermost.</p>
+      <button id="login" type="button" class="primary">Войти через Mattermost</button>
+    </section>
+
+    <section id="plan-section" data-app aria-labelledby="plan-heading" hidden>
       <div class="section-head">
         <h2 id="plan-heading">План по Doska</h2>
         <button id="refresh" type="button">Обновить</button>
@@ -34,7 +42,7 @@
       </div>
     </section>
 
-    <section aria-labelledby="resources-heading">
+    <section id="resources-section" data-app aria-labelledby="resources-heading" hidden>
       <h2 id="resources-heading">Токенное окно</h2>
       <form id="window-form">
         <div class="grid">

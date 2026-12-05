@@ -64,7 +64,7 @@ let routes =
   [
     Dream.get "/healthz" healthz;
     Dream.get "/api/v1/version" version;
-    Dream.post "/api/v1/plan" plan;
+    Dream.post "/api/v1/plan" (Auth.require_doska_user plan);
     Dream.get "/api/v1/doska/tasks" Doska.tasks;
     Dream.get "/api/v1/doska/plan" Doska.plan;
     Dream.options "/api/v1/doska/tasks" Cors.preflight;
@@ -73,10 +73,10 @@ let routes =
     Dream.options "/api/v1/resources/windows" Cors.preflight;
     Dream.options "/api/v1/resources/usage" Cors.preflight;
     Dream.options "/api/v1/resources/policy" Cors.preflight;
-    Dream.get "/api/v1/resources/ledger" Resources.ledger;
-    Dream.post "/api/v1/resources/windows" Resources.add_window;
-    Dream.post "/api/v1/resources/usage" Resources.record_usage;
-    Dream.post "/api/v1/resources/policy" Resources.set_policy;
+    Dream.get "/api/v1/resources/ledger" (Auth.require_doska_user Resources.ledger);
+    Dream.post "/api/v1/resources/windows" (Auth.require_doska_user Resources.add_window);
+    Dream.post "/api/v1/resources/usage" (Auth.require_doska_user Resources.record_usage);
+    Dream.post "/api/v1/resources/policy" (Auth.require_doska_user Resources.set_policy);
   ]
   @ (match web_root () with
     | Some root ->
