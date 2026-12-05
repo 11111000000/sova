@@ -4,6 +4,7 @@
    расходились. *)
 let allowed_origin = function
   | Some ("http://localhost:8610" | "http://127.0.0.1:8610") -> true
+  | Some "https://sova.sibres.tech" -> true
   | _ -> false
 
 let add_cors response request =
@@ -21,9 +22,9 @@ let preflight request =
   let* response = Dream.empty `No_Content in
   let () =
     match Dream.header request "origin" with
-    | Some origin when allowed_origin (Some origin) ->
+      | Some origin when allowed_origin (Some origin) ->
         Dream.add_header response "Access-Control-Allow-Methods" "GET, POST, OPTIONS";
-        Dream.add_header response "Access-Control-Allow-Headers" "content-type"
+        Dream.add_header response "Access-Control-Allow-Headers" "authorization, content-type"
     | _ -> ()
   in
   Lwt.return response

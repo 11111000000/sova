@@ -4,15 +4,19 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export interface SovaClientOptions {
   baseUrl: string;
+  /** Токен Doska, выпущенный после входа через Mattermost. */
+  token?: string;
   fetchImpl?: typeof fetch;
 }
 
 export class SovaClient {
   private readonly baseUrl: string;
+  private readonly token: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: SovaClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, "");
+    this.token = options.token ?? "";
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -60,8 +64,10 @@ export class SovaClient {
     path: string,
     init?: RequestInit,
   ): Promise<Result<T>> {
+    const headers = new Headers(init?.headers);
+    if (this.token) headers.set("authorization", `Bearer ${this.token}`);
     try {
-      const response = await this.fetchImpl(`${this.baseUrl}${path}`, init);
+      const response = await this.fetchImpl(`${this.baseUrl}${path}`, { ...init, headers });
       const body: unknown = await response.json();
       if (!response.ok) {
         const message =

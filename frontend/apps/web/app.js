@@ -1,8 +1,17 @@
 import { SovaClient, formatEpochSeconds, formatReasons, reasonLabel } from "./vendor/index.js";
 
-const client = new SovaClient({ baseUrl: window.location.origin });
+const TOKEN_KEY = "sova_doska_token";
+const DOSKA_ORIGIN =
+  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:8500"
+    : "https://doska.sibres.tech";
+
+let client = new SovaClient({ baseUrl: window.location.origin, token: storedToken() });
 
 const elements = {
+  auth: document.querySelector("#auth"),
+  authStatus: document.querySelector("#auth-status"),
+  login: document.querySelector("#login"),
   refresh: document.querySelector("#refresh"),
   status: document.querySelector("#status"),
   error: document.querySelector("#error"),
@@ -26,6 +35,42 @@ const kindLabels = {
   weekly: "неделя",
   manual: "ручное",
 };
+
+function storedToken() {
+  return localStorage.getItem(TOKEN_KEY) ?? "";
+}
+
+function setToken(value) {
+  if (value) localStorage.setItem(TOKEN_KEY, value);
+  else localStorage.removeItem(TOKEN_KEY);
+  client = new SovaClient({ baseUrl: window.location.origin, token: value });
+}
+
+function tokenFromFragment() {
+  const match = /^#token=(.+)$/.exec(window.location.hash ?? "");
+  return match === null ? "" : decodeURIComponent(match[1]);
+}
+
+function clearTokenFragment() {
+  if (tokenFromFragment() === "") return;
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+}
+
+function showAuth(message = "") {
+  elements.auth.hidden = false;
+  elements.authStatus.textContent = message || "Sova использует учётку Doska. Вход выполняет Mattermost.";
+  document.querySelectorAll("[data-app]").forEach((element) => { element.hidden = true; });
+}
+
+function showApp() {
+  elements.auth.hidden = true;
+  document.querySelectorAll("[data-app]").forEach((element) => { element.hidden = false; });
+}
+
+function logout() {
+  setToken("");
+  showAuth("Вход завершён.");
+}
 
 function setStatus(message) {
   elements.status.textContent = message;
@@ -112,6 +157,10 @@ async function refreshLedger() {
     const ledger = unwrap(await client.ledger());
     renderLedger(ledger);
   } catch (error) {
+    if (String(error).includes("токен")) {
+      logout();
+      return;
+    }
     showError(String(error));
   }
 }
@@ -146,5 +195,17 @@ elements.windowForm.addEventListener("submit", async (event) => {
   }
 });
 
-setStatus("Подключаюсь к Resource Ledger...");
-void refreshLedger();
+elements.login.addEventListener("click", () => {
+  const returnTo = encodeURIComponent(window.location.origin);
+  window.location.href = `${DOSKA_ORIGIN}/auth/mattermost?return_to=${returnTo}`;
+});
+
+const incomingToken = tokenFromFragment();
+clearTokenFragment();
+if (incomingToken !== "") setToken(incomingToken);
+if (storedToken() === "") showAuth();
+else {
+  showApp();
+  setStatus("Подключаюсь к Resource Ledger...");
+  void refreshLedger();
+}

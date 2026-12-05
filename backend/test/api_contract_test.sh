@@ -82,7 +82,6 @@ if [[ "$fake_ready" != true ]]; then
 fi
 
 DOSKA_URL="http://127.0.0.1:$doska_port" \
-DOSKA_TOKEN="test-token" \
 SOVA_LEDGER_PATH="$ledger" \
 "$exe" serve --port "$sova_port" >"$work/sova.log" 2>&1 &
 sova_pid=$!
@@ -111,7 +110,15 @@ assert body["service"] == "Sova"
 PY
 
 set +e
-curl -sS -o "$work/tasks.body" -w '%{http_code}' "http://127.0.0.1:$sova_port/api/v1/doska/tasks" > "$work/tasks.status"
+unauth_status=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$sova_port/api/v1/doska/tasks")
+set -e
+if [[ "$unauth_status" != 401 ]]; then
+  echo "Sova без токена отвечает $unauth_status, а не 401" >&2
+  exit 1
+fi
+
+set +e
+curl -sS -o "$work/tasks.body" -w '%{http_code}' -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/tasks" > "$work/tasks.status"
 tasks_status=$(cat "$work/tasks.status")
 set -e
 if [[ "$tasks_status" != 200 ]]; then
@@ -130,7 +137,7 @@ assert [item["ref"] for item in body["items"]] == ["DSK-P1", "DSK-P0"]
 assert body["items"][1]["due_at"] == 1796558400.0
 PY
 
-curl -fsS "http://127.0.0.1:$sova_port/api/v1/resources/ledger" > "$work/ledger.json"
+curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/resources/ledger" > "$work/ledger.json"
 python3 - "$work/ledger.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as file:
@@ -143,7 +150,7 @@ PY
 cat > "$work/window-request.json" <<JSON
 {"id":"w-week","provider":"openai","kind":"weekly","starts_at":$window_start,"ends_at":$window_end,"capacity_tokens":100000}
 JSON
-curl -fsS -H 'content-type: application/json' -d @"$work/window-request.json" \
+curl -fsS -H 'authorization: Bearer test-token' -H 'content-type: application/json' -d @"$work/window-request.json" \
   "http://127.0.0.1:$sova_port/api/v1/resources/windows" > "$work/window.json"
 python3 - "$work/window.json" <<'PY'
 import json, sys
@@ -156,7 +163,7 @@ PY
 cat > "$work/usage-request.json" <<JSON
 {"id":"u-1","provider":"openai","source":"doska","external_id":"dsk-p0","window_id":"w-week","started_at":$usage_start,"ended_at":$usage_end,"input_tokens":300,"output_tokens":100,"result":"completed"}
 JSON
-curl -fsS -H 'content-type: application/json' -d @"$work/usage-request.json" \
+curl -fsS -H 'authorization: Bearer test-token' -H 'content-type: application/json' -d @"$work/usage-request.json" \
   "http://127.0.0.1:$sova_port/api/v1/resources/usage" > "$work/usage.json"
 python3 - "$work/usage.json" <<'PY'
 import json, sys
@@ -165,7 +172,7 @@ with open(sys.argv[1]) as file:
 assert body["total_tokens"] == 400
 PY
 
-curl -fsS -H 'content-type: application/json' \
+curl -fsS -H 'authorization: Bearer test-token' -H 'content-type: application/json' \
   -d '{"max_active_tasks":2,"protected_tokens":10000,"default_token_p50":5000,"default_token_p80":12000}' \
   "http://127.0.0.1:$sova_port/api/v1/resources/policy" > "$work/policy.json"
 python3 - "$work/policy.json" <<'PY'
@@ -176,7 +183,7 @@ assert body["max_active_tasks"] == 2
 assert body["protected_tokens"] == 10000
 PY
 
-curl -fsS "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan.json"
+curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan.json"
 python3 - "$work/plan.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as file:
@@ -188,7 +195,7 @@ assert body["selected_tasks"][0]["reason_codes"][0] == "priority_p0"
 PY
 
 # WIP-лимит: политика человека обязана ограничивать advisory-план
-curl -fsS -H 'content-type: application/json' \
+curl -fsS -H 'authorization: Bearer test-token' -H 'content-type: application/json' \
   -d '{"max_active_tasks":1,"protected_tokens":10000,"default_token_p50":5000,"default_token_p80":12000}' \
   "http://127.0.0.1:$sova_port/api/v1/resources/policy" > "$work/policy-wip.json"
 python3 - "$work/policy-wip.json" <<'PY'
@@ -197,7 +204,7 @@ with open(sys.argv[1]) as file:
     body = json.load(file)
 assert body["max_active_tasks"] == 1
 PY
-curl -fsS "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan-wip.json"
+curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan-wip.json"
 python3 - "$work/plan-wip.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as file:
