@@ -5,6 +5,6 @@
   "type": "module",
   "description": "Минималистичный vanilla-фронтенд Sova.",
   "scripts": {
-    "serve": "python3 -m http.server 8610 --directory ."
+    "build": "mkdir -p vendor && cp -R ../../packages/core/dist/src/. vendor/"
   }
 }

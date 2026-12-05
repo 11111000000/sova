@@ -110,17 +110,3 @@ let set_policy request =
           match outcome with
           | Ok json -> respond json
           | Error message -> respond ~status:`Conflict (error_json message))
-
-let preflight _request =
-  let ( let* ) = Lwt.bind in
-  let* response = Dream.empty `No_Content in
-  let () =
-    Dream.add_header response "Access-Control-Allow-Origin" "http://localhost:8610"
-  in
-  let () =
-    Dream.add_header response "Access-Control-Allow-Methods" "GET, POST, OPTIONS"
-  in
-  let () =
-    Dream.add_header response "Access-Control-Allow-Headers" "content-type"
-  in
-  Lwt.return response

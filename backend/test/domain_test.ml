@@ -55,6 +55,44 @@ let tests =
             ~windows:[window ()] ~policy:(policy ()) ~now
         in
         Alcotest.(check int) "выбрано" 0 (List.length plan.selected_tasks) );
+    ( "In_progress планируется, In_review и Blocked — нет",
+      `Quick,
+      fun () ->
+        let plan =
+          Sova_domain.Plan.build_advisory_plan
+            ~tasks:
+              [
+                task ~status:In_progress "DSK-1";
+                task ~status:In_review "DSK-2";
+                task ~status:Blocked "DSK-3";
+              ]
+            ~windows:[window ()] ~policy:(policy ()) ~now
+        in
+        Alcotest.(check (list string)) "порядок" ["DSK-1"] (refs plan) );
+    ( "max_active_tasks ограничивает выбор",
+      `Quick,
+      fun () ->
+        let policy = { (policy ()) with max_active_tasks = 1 } in
+        let plan =
+          Sova_domain.Plan.build_advisory_plan
+            ~tasks:[task ~priority:P1 "DSK-1"; task ~priority:P0 "DSK-2"]
+            ~windows:[window ()] ~policy ~now
+        in
+        Alcotest.(check (list string)) "выбрано" ["DSK-2"] (refs plan);
+        (match plan.deferred_tasks with
+        | [deferred] ->
+            Alcotest.(check string) "причина" "max_active_tasks_reached" deferred.reason
+        | _ -> Alcotest.fail "ожидалась одна отложенная задача") );
+    ( "id плана уникален внутри секунды",
+      `Quick,
+      fun () ->
+        let build () =
+          Sova_domain.Plan.build_advisory_plan
+            ~tasks:[task "DSK-1"] ~windows:[window ()] ~policy:(policy ()) ~now
+        in
+        let first = build () in
+        let second = build () in
+        Alcotest.(check bool) "id различаются" true (not (String.equal first.id second.id)) );
   ]
 
 let () = Alcotest.run "sova_domain" [ ( "план", tests ) ]

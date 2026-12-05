@@ -207,6 +207,117 @@
       "register": "fact",
       "control": "sh scripts/break_handoff.sh",
       "waiver": null
+    },
+    {
+      "id": "planner-wip-and-statuses",
+      "text": "Planner применяет WIP-лимит max_active_tasks и планирует Todo/Backlog/In_progress/Needs_input, откладывая остальное с reason codes",
+      "scope": [
+        "backend/sova_domain/plan.ml", "backend/test/domain_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0003-same-origin-ui-and-rule-boundaries.md",
+        "section": null,
+        "digest": "5589943b8898d77f45cadf2434b06c4772ceca89cb59e391b8f4db14e00dd448",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Задачи сверх max_active_tasks выбираются, а In_progress выпадает из плана без reason code",
+      "register": "fact",
+      "control": "sed -i 's/if List.length !selected >= policy.max_active_tasks/if List.length !selected >= 1000/' backend/sova_domain/plan.ml",
+      "waiver": null
+    },
+    {
+      "id": "usage-window-attribution",
+      "text": "Usage event с window_id списывается только в окно своего провайдера и временных границ",
+      "scope": [
+        "backend/sova_ledger/ledger.ml", "backend/test/ledger_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0003-same-origin-ui-and-rule-boundaries.md",
+        "section": null,
+        "digest": "5589943b8898d77f45cadf2434b06c4772ceca89cb59e391b8f4db14e00dd448",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Расход списывается в окно другого провайдера или вне его временных границ",
+      "register": "fact",
+      "control": "sed -i 's/if not (String.equal window.provider event.provider) then/if false then/' backend/sova_ledger/ledger.ml",
+      "waiver": null
+    },
+    {
+      "id": "doska-iso-due-dates",
+      "text": "Doska ISO-8601 due_at нормализуется в Unix-секунды, неразборчивая дата — ошибка границы",
+      "scope": [
+        "backend/sova_doska/client.ml", "backend/test/doska_client_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0003-same-origin-ui-and-rule-boundaries.md",
+        "section": null,
+        "digest": "5589943b8898d77f45cadf2434b06c4772ceca89cb59e391b8f4db14e00dd448",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "ISO-строка превращается в null или тихо теряет срок",
+      "register": "fact",
+      "control": "sed -i 's/let index = ref 19 in/let index = ref 18 in/' backend/sova_doska/client.ml",
+      "waiver": null
+    },
+    {
+      "id": "web-ui-same-origin-core",
+      "text": "Веб-UI живёт в том же origin, что API, и использует @sova/core вместо дублированного HTTP-слоя",
+      "scope": [
+        "frontend/apps/web/app.js", "backend/sova_api/server.ml",
+        "backend/sova_api/cors.ml", "scripts/check_web_wiring.sh",
+        "frontend/apps/web/package.json", "frontend/package.json"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0003-same-origin-ui-and-rule-boundaries.md",
+        "section": null,
+        "digest": "5589943b8898d77f45cadf2434b06c4772ceca89cb59e391b8f4db14e00dd448",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "sh scripts/check_web_wiring.sh" }
+      ],
+      "falsifier": "UI ходит относительными путями мимо API или дублирует requestJson/reasonLabels в DOM-слое",
+      "register": "fact",
+      "control": "sed -i 's#from \"./vendor/index.js\"#from \"./broken.js\"#' frontend/apps/web/app.js",
+      "waiver": null
     }
   ]
 }

@@ -43,8 +43,14 @@ nix develop -c dune runtest --root backend
 npm --prefix frontend install
 npm --prefix frontend run typecheck
 npm --prefix frontend run test
+npm --prefix frontend run build
 nix develop -c dune exec --root backend ./sova_cli/sova.exe -- serve --port 8610
+sh scripts/check_web_wiring.sh
 ```
+
+`sova serve` раздаёт и API, и веб-UI в одном origin: после сборки фронтенда
+откройте `http://127.0.0.1:8610`. Каталог UI переопределяется переменной
+`SOVA_WEB_ROOT`; без найденного UI сервер работает как чистый API.
 
 ### Resource Ledger
 

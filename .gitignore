@@ -1,6 +1,7 @@
 backend/_build/
 frontend/node_modules/
 frontend/**/dist/
+frontend/apps/web/vendor/
 coverage/
 .env
 .env.*

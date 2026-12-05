@@ -32,7 +32,7 @@ MVP 0 — **advisory-only**. Sova читает задачи и предлага�
 | Backend | OCaml 5 + Dune | чистый домен; `-w +8 -warn-error +a`; `result` вместо исключений |
 | API | Dream + Yojson | нормализация JSON только на границе |
 | Frontend core | TypeScript strict | чистая логика без DOM |
-| Frontend UI | vanilla Web/JS + CSS tokens | фреймворк только при доказанной необходимости |
+| Frontend UI | vanilla Web/JS + `@sova/core` через vendor-сборку | фреймворк только при доказанной необходимости |
 | Dev environment | Nix | проверки должны работать там, где их запускают |
 
 ## Bounded contexts
@@ -61,6 +61,18 @@ MVP 0 — **advisory-only**. Sova читает задачи и предлага�
 
 Первый адаптер: Doska `GET /api/v1/tasks/mine`.
 
+`due_at` внутри домена — Unix-секунды. Граница Doska разбирает ISO-8601
+подмножество `YYYY-MM-DD[ T]HH:MM:SS[.frac][Z|±HH[:MM]]`; дата без времени и
+время без зоны читаются как UTC, доли секунды отбрасываются. Неразборчивая
+строка — ошибка границы, а не тихое «задача без срока».
+
+### Статусы планирования
+
+Планируем только работу, на которую можно тратить ресурсы сейчас: `Todo`,
+`Backlog`, `In_progress`, `Needs_input`. `In_review` и `Blocked` ждут человека
+или разблокировки — это территория Attention Broker, а не токенного окна.
+`Done` и `Cancelled` терминальны.
+
 ### ResourceProvider
 
 Окно имеет `provider`, `kind`, `starts_at`, `ends_at`, `capacity_tokens` и
@@ -73,6 +85,10 @@ Usage event фиксирует источник, задачу, окно, вре�
 `input_tokens + output_tokens`. Повторный `id` отклоняется. Запись увеличивает
 `used_tokens` подходящего окна.
 
+Явный `window_id` — доверенная ссылка только после проверки: провайдер события
+и его временные границы обязаны совпадать с окном. Расход в чужое окно —
+ошибка, а не молчаливое списание.
+
 ### PolicySet
 
 Policy принадлежит человеку. В MVP хранится:
@@ -81,6 +97,10 @@ Policy принадлежит человеку. В MVP хранится:
 - `protected_tokens` — резерв для P0/P1;
 - `default_token_p50`;
 - `default_token_p80`.
+
+`max_active_tasks` enforced: задачи сверх лимита не выбираются, а попадают в
+`deferred_tasks` с reason code `max_active_tasks_reached`. `In_progress`-задачи
+считаются активными и занимают слоты WIP.
 
 ### PlanVersion
 
@@ -91,6 +111,9 @@ Policy принадлежит человеку. В MVP хранится:
 - `reason_codes`;
 - explanation;
 - будущими stop conditions и policy hash.
+
+`id` уникален внутри процесса: секунды плюс монотонный счётчик. Два плана,
+построенные за одну секунду, не получают один идентификатор.
 
 ## Текущие API
 
@@ -105,6 +128,15 @@ Policy принадлежит человеку. В MVP хранится:
 | `POST /api/v1/resources/windows` | добавить окно |
 | `POST /api/v1/resources/usage` | зафиксировать расход |
 | `POST /api/v1/resources/policy` | обновить policy |
+
+Помимо API, Dream раздаёт веб-UI из `frontend/apps/web` в том же origin
+(корень `/`, статика `/app.js`, `/styles.css`, `/vendor/**`). Фронтенд ходит
+по относительным путям через `SovaClient` из `@sova/core`; HTTP-слой и
+форматирование reason codes в DOM не дублируются. Каталог UI ищется по
+`SOVA_WEB_ROOT`, затем по обычным путям репозитория; Nix-пакет без фронтенда
+продолжает работать как чистый API. CORS нужен только отдельному static-серверу
+в разработке; разрешённые origin'ы (`localhost:8610`, `127.0.0.1:8610`) живут
+в одном модуле и одинаковы для preflight и обычных ответов.
 
 ## Persistence
 
