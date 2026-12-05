@@ -8,3 +8,5 @@ coverage/
 result
 /dist/
 /node_modules/
+
+.math/
