@@ -21,6 +21,13 @@ let ledger _request =
   | Ok ledger -> respond (Sova_ledger.Json.ledger_to_json ledger)
   | Error message -> respond ~status:`Internal_Server_Error (error_json message)
 
+let usage_report _request =
+  match Sova_ledger.Store.load (Sova_ledger.Store.default_path ()) with
+  | Ok ledger ->
+      let report = Sova_ledger.Report.report ~now:(Unix.gettimeofday ()) ledger in
+      respond (Sova_ledger.Json.usage_report_to_json report)
+  | Error message -> respond ~status:`Internal_Server_Error (error_json message)
+
 let add_window request =
   let* parsed = parse_body request in
   match parsed with

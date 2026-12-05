@@ -164,3 +164,27 @@ let ledger_to_json (ledger : ledger) : Yojson.Safe.t =
       ("usage_events", `List (List.map usage_to_json ledger.usage_events));
       ("policy", policy_to_json ledger.policy);
     ]
+
+let usage_report_window_to_json (window : Report.window_report) : Yojson.Safe.t =
+  `Assoc
+    [
+      ("window_id", `String window.window_id);
+      ("provider", `String window.provider);
+      ("kind", `String (window_kind_to_string window.kind));
+      ("starts_at", `Float window.starts_at);
+      ("ends_at", `Float window.ends_at);
+      ("capacity_tokens", `Float window.capacity_tokens);
+      ("used_tokens", `Float window.used_tokens);
+      ("remaining_tokens", `Float window.remaining_tokens);
+      ("usage_events", `Int window.usage_events);
+      ("burn_tokens_per_hour", optional_float window.burn_tokens_per_hour);
+      ("exhausts_at", optional_float window.exhausts_at);
+    ]
+
+let usage_report_to_json (report : Report.report) : Yojson.Safe.t =
+  `Assoc
+    [
+      ("generated_at", `Float report.generated_at);
+      ("windows", `List (List.map usage_report_window_to_json report.windows));
+      ("recent_events", `List (List.map usage_to_json report.recent_events));
+    ]

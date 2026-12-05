@@ -16,12 +16,13 @@
 2. `docs/philosophy.md` — принципы и rejected ideas.
 3. `docs/adr/0001-sova-planner.md` — базовое архитектурное решение.
 4. `docs/adr/0003-same-origin-ui-and-rule-boundaries.md` — same-origin UI.
-5. `docs/architecture.md` — текущая архитектура и контракты.
-6. `docs/decision-log.md` — хронология решений владельца.
-7. `docs/plan.md` — план MVP.
-8. `docs/open-questions.md` — нерешённые вопросы.
-9. `frontend/PRACTICES.md` — стандарт фронтенда.
-10. `spec.json` — AIM, SCOPE и claims math-coding.
+5. `docs/adr/0004-observability-dashboard.md` — панель наблюдения.
+6. `docs/architecture.md` — текущая архитектура и контракты.
+7. `docs/decision-log.md` — хронология решений владельца.
+8. `docs/plan.md` — план MVP.
+9. `docs/open-questions.md` — нерешённые вопросы.
+10. `frontend/PRACTICES.md` — стандарт фронтенда.
+11. `spec.json` — AIM, SCOPE и claims math-coding.
 
 ## Ключевые факты
 
@@ -64,6 +65,9 @@
 - HTTP contract test с fake Doska;
 - same-origin web UI: Dream раздаёт `apps/web`, app.js использует
   `@sova/core` через vendor-сборку, проводка проверяется скриптом;
+- панель наблюдения: диагностика системы (без auth-guard), usage report
+  (burn rate и прогноз на бэкенде), append-only история планов, доска задач
+  со всеми статусами, hash-роутинг и автообновление с backoff;
 - ISO-8601 `due_at` на границе Doska, WIP-лимит `max_active_tasks`,
   валидация `window_id` у usage event, уникальные id планов;
 - math-coding v7 и стартовые claims.
@@ -123,7 +127,7 @@ contract test проверяет форму интеграции, но не жи
 
 ## Как работать по math-coding
 
-Статус на 2026-12-05: `mathc run` — green по десяти активным claims. uncovered
+Статус на 2026-12-05: `mathc run` — green по четырнадцати активным claims. uncovered
 список сообщается вместе с green и остаётся advisory; он не превращается в
 скрытый долг.
 
@@ -139,6 +143,10 @@ contract test проверяет форму интеграции, но не жи
 8. `usage-window-attribution`
 9. `doska-iso-due-dates`
 10. `web-ui-same-origin-core`
+11. `system-diagnostics-honest`
+12. `usage-report-burn-backend`
+13. `plan-history-append-only`
+14. `ui-live-observability`
 
 1. Изменил архитектуру или ADR — `mathc re-evaluate`.
 2. Новое правило — новый claim с verifier и control.

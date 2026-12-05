@@ -73,4 +73,11 @@ let plan : Dream.handler =
                       ~policy:ledger.policy
                       ~now:(Unix.gettimeofday ())
                   in
-                  respond (Plan.plan_to_json plan)))
+                  let plan_json = Plan.plan_to_json plan in
+                  (* История — best effort: отказ записи не отменяет совет,
+                     но обязан быть видимым в журнале сервера. *)
+                  (match History.append (History.default_path ()) plan_json with
+                  | Ok () -> ()
+                  | Error error ->
+                      Printf.eprintf "plan history append failed: %s\n%!" error);
+                  respond plan_json))

@@ -64,6 +64,9 @@ let routes =
   [
     Dream.get "/healthz" healthz;
     Dream.get "/api/v1/version" version;
+    (* Без auth-guard намеренно: сервер слушает только 127.0.0.1, а
+       диагностика нужна именно тогда, когда вход через Doska сломан. *)
+    Dream.get "/api/v1/system/diagnostics" Diagnostics.handler;
     Dream.post "/api/v1/plan" (Auth.require_doska_user plan);
     Dream.get "/api/v1/doska/tasks" (Auth.require_doska_user Doska.tasks);
     Dream.get "/api/v1/doska/plan" (Auth.require_doska_user Doska.plan);
@@ -73,6 +76,10 @@ let routes =
     Dream.options "/api/v1/resources/windows" Cors.preflight;
     Dream.options "/api/v1/resources/usage" Cors.preflight;
     Dream.options "/api/v1/resources/policy" Cors.preflight;
+    Dream.get "/api/v1/resources/usage-report" (Auth.require_doska_user Resources.usage_report);
+    Dream.get "/api/v1/plans" (Auth.require_doska_user History.list_handler);
+    Dream.options "/api/v1/resources/usage-report" Cors.preflight;
+    Dream.options "/api/v1/plans" Cors.preflight;
     Dream.get "/api/v1/resources/ledger" (Auth.require_doska_user Resources.ledger);
     Dream.post "/api/v1/resources/windows" (Auth.require_doska_user Resources.add_window);
     Dream.post "/api/v1/resources/usage" (Auth.require_doska_user Resources.record_usage);

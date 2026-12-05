@@ -83,6 +83,7 @@ fi
 
 DOSKA_URL="http://127.0.0.1:$doska_port" \
 SOVA_LEDGER_PATH="$ledger" \
+SOVA_PLAN_HISTORY_PATH="$work/plan-history.jsonl" \
 "$exe" serve --port "$sova_port" >"$work/sova.log" 2>&1 &
 sova_pid=$!
 
@@ -211,6 +212,56 @@ with open(sys.argv[1]) as file:
     body = json.load(file)
 assert [task["ref"] for task in body["selected_tasks"]] == ["DSK-P0"]
 assert [item["reason"] for item in body["deferred_tasks"]] == ["max_active_tasks_reached"]
+PY
+
+# Диагностика без auth: сервер слушает только localhost, а наблюдать за
+# здоровьем нужно и когда вход сломан
+curl -fsS "http://127.0.0.1:$sova_port/api/v1/system/diagnostics" > "$work/diagnostics.json"
+python3 - "$work/diagnostics.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert body["service"] == "Sova"
+assert body["mode"] == "advisory"
+assert body["uptime_seconds"] >= 0
+assert body["doska"]["configured"] is True
+assert body["doska"]["reachable"] is True
+assert body["ledger"]["exists"] is True
+assert body["ledger"]["windows"] == 1
+assert body["ledger"]["usage_events"] == 1
+PY
+
+# Отчёт по расходу: агрегат считает бэкенд
+curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/resources/usage-report" > "$work/usage-report.json"
+python3 - "$work/usage-report.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert len(body["windows"]) == 1
+window = body["windows"][0]
+assert window["capacity_tokens"] == 100000
+assert window["used_tokens"] == 400
+assert window["remaining_tokens"] == 99600
+assert window["usage_events"] == 1
+assert window["burn_tokens_per_hour"] > 0
+assert window["exhausts_at"] is not None
+assert len(body["recent_events"]) == 1
+assert body["recent_events"][0]["total_tokens"] == 400
+PY
+
+# История планов: append-only, последние версии первыми
+curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/plans?limit=10" > "$work/plans.json"
+python3 - "$work/plans.json" "$work/plan-wip.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+with open(sys.argv[2]) as file:
+    latest = json.load(file)
+assert body["total"] == 2
+assert body["truncated"] is False
+assert body["count"] == 2
+assert body["items"][0]["id"] == latest["id"]
+assert body["items"][0]["explanation"] == latest["explanation"]
 PY
 
 if [[ ! -f "$ledger" ]]; then

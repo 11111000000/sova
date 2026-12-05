@@ -53,3 +53,100 @@ export interface ResourceLedger {
   usage_events: unknown[];
   policy: ResourcePolicy;
 }
+
+export type TaskStatus =
+  | "backlog"
+  | "todo"
+  | "in_progress"
+  | "blocked"
+  | "needs_input"
+  | "in_review"
+  | "done"
+  | "cancelled";
+
+export interface DoskaTask {
+  source: string;
+  external_id: string;
+  ref: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  due_at: number | null;
+  token_p50: number | null;
+  token_p80: number | null;
+  assignee_id: string | null;
+}
+
+export interface DoskaTasksResponse {
+  source: string;
+  count: number;
+  counts: Record<TaskStatus, number>;
+  items: DoskaTask[];
+}
+
+export interface DiagnosticsDoska {
+  configured: boolean;
+  base_url: string;
+  reachable: boolean;
+  detail: string;
+}
+
+export interface DiagnosticsLedger {
+  path: string;
+  exists: boolean;
+  windows: number;
+  usage_events: number;
+  error: string | null;
+}
+
+export interface SystemDiagnostics {
+  service: string;
+  version: string;
+  mode: string;
+  uptime_seconds: number;
+  now: number;
+  doska: DiagnosticsDoska;
+  ledger: DiagnosticsLedger;
+}
+
+export interface UsageWindowReport {
+  window_id: string;
+  provider: string;
+  kind: WindowKind;
+  starts_at: number;
+  ends_at: number;
+  capacity_tokens: number;
+  used_tokens: number;
+  remaining_tokens: number;
+  usage_events: number;
+  burn_tokens_per_hour: number | null;
+  exhausts_at: number | null;
+}
+
+export interface UsageEventView {
+  id: string;
+  provider: string;
+  source: string;
+  external_id: string;
+  window_id: string | null;
+  started_at: number;
+  ended_at: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  result: string;
+}
+
+export interface UsageReport {
+  generated_at: number;
+  windows: UsageWindowReport[];
+  recent_events: UsageEventView[];
+}
+
+export interface PlanHistoryList {
+  count: number;
+  total: number;
+  truncated: boolean;
+  skipped: number;
+  items: PlanVersion[];
+}

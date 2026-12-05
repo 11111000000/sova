@@ -68,7 +68,10 @@ SOVA_LEDGER_PATH=/path/to/resource-ledger.json sova serve
 
 Основные endpoints:
 
+- `GET /api/v1/system/diagnostics` — здоровье системы (без auth)
 - `GET /api/v1/resources/ledger`
+- `GET /api/v1/resources/usage-report` — burn rate, прогноз, свежие события
+- `GET /api/v1/plans?limit=N` — история advisory-планов
 - `POST /api/v1/resources/windows`
 - `POST /api/v1/resources/usage`
 - `POST /api/v1/resources/policy`

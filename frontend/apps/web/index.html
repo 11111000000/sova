@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sova — advisory-план</title>
+  <title>Sova — наблюдение за планированием</title>
   <link rel="stylesheet" href="./styles.css" />
   <script src="./app.js" type="module"></script>
 </head>
@@ -11,7 +11,7 @@
   <main>
     <header>
       <h1>Sova</h1>
-      <p>Advisory-план. Решения объясняются, автономия выключена.</p>
+      <p>Наблюдение за планированием. Решения объясняются, автономия выключена.</p>
     </header>
 
     <section id="auth" aria-labelledby="auth-heading">
@@ -22,47 +22,92 @@
       <button id="login" type="button" class="primary">Войти через Mattermost</button>
     </section>
 
-    <section id="plan-section" data-app aria-labelledby="plan-heading" hidden>
-      <div class="section-head">
-        <h2 id="plan-heading">План по Doska</h2>
-        <button id="refresh" type="button">Обновить</button>
-      </div>
-      <p id="status" role="status">Готов к работе.</p>
-      <p id="error" role="alert" hidden></p>
-      <div id="plan" hidden>
-        <p id="explanation"></p>
-        <div class="metrics">
-          <div><span id="selected-count">0</span><small>в работе</small></div>
-          <div><span id="deferred-count">0</span><small>отложено</small></div>
-        </div>
-        <h3>Выбрано</h3>
-        <ul id="selected"></ul>
-        <h3>Отложено</h3>
-        <ul id="deferred"></ul>
-      </div>
-    </section>
+    <div id="app" data-app hidden>
+      <nav id="main-nav" aria-label="Разделы наблюдения">
+        <a href="#now" data-route="now">Сейчас</a>
+        <a href="#resources" data-route="resources">Ресурсы</a>
+        <a href="#tasks" data-route="tasks">Задачи</a>
+        <a href="#system" data-route="system">Система</a>
+      </nav>
 
-    <section id="resources-section" data-app aria-labelledby="resources-heading" hidden>
-      <h2 id="resources-heading">Токенное окно</h2>
-      <form id="window-form">
-        <div class="grid">
-          <label>Провайдер<input id="provider" value="openai" required /></label>
-          <label>Вид
-            <select id="kind">
-              <option value="five_hour">5 часов</option>
-              <option value="weekly">Неделя</option>
-              <option value="manual">Ручное</option>
-            </select>
-          </label>
-          <label>Начало<input id="starts" type="datetime-local" required /></label>
-          <label>Конец<input id="ends" type="datetime-local" required /></label>
-          <label>Ёмкость<input id="capacity" type="number" min="1" value="100000" required /></label>
+      <section id="now-section" data-route="now" aria-labelledby="now-heading" hidden>
+        <div class="section-head">
+          <h2 id="now-heading">План по Doska</h2>
+          <button id="refresh" type="button">Обновить</button>
         </div>
-        <button type="submit">Сохранить окно</button>
-      </form>
-      <h3>Окна</h3>
-      <ul id="windows" aria-live="polite"></ul>
-    </section>
+        <p id="plan-status" role="status">Готов к работе.</p>
+        <p id="plan-error" role="alert" hidden></p>
+        <div id="plan" hidden>
+          <p id="explanation"></p>
+          <div class="metrics">
+            <div><span id="selected-count">0</span><small>в работе</small></div>
+            <div><span id="deferred-count">0</span><small>отложено</small></div>
+          </div>
+          <h3>Выбрано</h3>
+          <ul id="selected"></ul>
+          <h3>Отложено</h3>
+          <ul id="deferred"></ul>
+        </div>
+        <h3>История планов</h3>
+        <p id="history-note" class="muted" hidden></p>
+        <ul id="history-list" aria-live="polite"></ul>
+        <p id="history-diff" class="muted" hidden></p>
+      </section>
+
+      <section id="resources-section" data-route="resources" aria-labelledby="resources-heading" hidden>
+        <div class="section-head">
+          <h2 id="resources-heading">Ресурсы</h2>
+        </div>
+        <p id="resources-status" role="status"></p>
+        <p id="resources-error" role="alert" hidden></p>
+        <h3>Таймлайн окон</h3>
+        <div id="timeline" aria-live="polite"></div>
+        <h3>Последние usage events</h3>
+        <table id="usage-events">
+          <thead>
+            <tr><th>Начало</th><th>Задача</th><th>Провайдер</th><th>Токены</th></tr>
+          </thead>
+          <tbody id="usage-body"></tbody>
+        </table>
+        <h3>Новое окно</h3>
+        <form id="window-form">
+          <div class="grid">
+            <label>Провайдер<input id="provider" value="openai" required /></label>
+            <label>Вид
+              <select id="kind">
+                <option value="five_hour">5 часов</option>
+                <option value="weekly">Неделя</option>
+                <option value="manual">Ручное</option>
+              </select>
+            </label>
+            <label>Начало<input id="starts" type="datetime-local" required /></label>
+            <label>Конец<input id="ends" type="datetime-local" required /></label>
+            <label>Ёмкость<input id="capacity" type="number" min="1" value="100000" required /></label>
+          </div>
+          <button type="submit">Сохранить окно</button>
+        </form>
+      </section>
+
+      <section id="tasks-section" data-route="tasks" aria-labelledby="tasks-heading" hidden>
+        <div class="section-head">
+          <h2 id="tasks-heading">Задачи Doska</h2>
+        </div>
+        <p id="tasks-status" role="status"></p>
+        <p id="tasks-error" role="alert" hidden></p>
+        <p id="tasks-truncated" class="muted" hidden></p>
+        <div id="status-counters" class="metrics"></div>
+        <div id="task-groups"></div>
+      </section>
+
+      <section id="system-section" data-route="system" aria-labelledby="system-heading" hidden>
+        <div class="section-head">
+          <h2 id="system-heading">Система</h2>
+        </div>
+        <p id="system-status" role="status"></p>
+        <p id="system-error" role="alert" hidden></p>
+        <dl id="diagnostics" class="diagnostics"></dl>
+      </section>
+    </div>
   </main>
 </body>
 </html>

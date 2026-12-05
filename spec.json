@@ -318,6 +318,148 @@
       "register": "fact",
       "control": "sed -i 's#from \"./vendor/index.js\"#from \"./broken.js\"#' frontend/apps/web/app.js",
       "waiver": null
+    },
+    {
+      "id": "system-diagnostics-honest",
+      "text": "Диагностика без auth-guard честно сообщает живость Doska по HEAD-пробе и существование ledger-файла",
+      "scope": [
+        "backend/sova_doska/client.ml", "backend/sova_api/diagnostics.ml",
+        "backend/test/api_contract_test.sh"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0004-observability-dashboard.md",
+        "section": null,
+        "digest": "e9c19d64cf0c1b117407fdd226a5a11e53741b08089d6c0aed3048fb31746463",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Диагностика рапортует reachable=false при живом Doska или скрывает отсутствие ledger-файла",
+      "register": "fact",
+      "control": "sed -i 's/WEXITED 0 -> { reachable = true/WEXITED 0 -> { reachable = false/' backend/sova_doska/client.ml",
+      "waiver": null
+    },
+    {
+      "id": "usage-report-burn-backend",
+      "text": "Burn rate и прогноз исчерпания считаются в sova_ledger, а не в браузере",
+      "scope": [
+        "backend/sova_ledger/report.ml", "backend/sova_ledger/json.ml",
+        "backend/test/report_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0004-observability-dashboard.md",
+        "section": null,
+        "digest": "e9c19d64cf0c1b117407fdd226a5a11e53741b08089d6c0aed3048fb31746463",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": true,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Burn rate всегда ноль или прогноз выдумывается при нулевом расходе",
+      "register": "fact",
+      "control": "sed -i 's/Some (used /. elapsed_seconds *. 3600.0)/Some 0.0/' backend/sova_ledger/report.ml",
+      "waiver": null
+    },
+    {
+      "id": "plan-history-append-only",
+      "text": "Каждый doska/plan дописывается в append-only JSONL-историю, доступную через GET /api/v1/plans",
+      "scope": [
+        "backend/sova_api/history.ml", "backend/sova_api/doska.ml",
+        "backend/test/api_contract_test.sh"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0004-observability-dashboard.md",
+        "section": null,
+        "digest": "e9c19d64cf0c1b117407fdd226a5a11e53741b08089d6c0aed3048fb31746463",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Построенный план не сохраняется или история отдаёт пустые версии",
+      "register": "fact",
+      "control": "sed -i 's/History.append (History.default_path ()) plan_json/History.append (History.default_path ()) (`String \"broken\")/' backend/sova_api/doska.ml",
+      "waiver": null
+    },
+    {
+      "id": "ui-live-observability",
+      "text": "UI наблюдения: hash-роутинг, автообновление с backoff и паузой на скрытой вкладке",
+      "scope": [
+        "frontend/apps/web/app.js", "frontend/apps/web/index.html",
+        "scripts/check_web_wiring.sh"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0004-observability-dashboard.md",
+        "section": null,
+        "digest": "e9c19d64cf0c1b117407fdd226a5a11e53741b08089d6c0aed3048fb31746463",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "sh scripts/check_web_wiring.sh" }
+      ],
+      "falsifier": "UI опрашивает API без backoff и без паузы на скрытой вкладке",
+      "register": "fact",
+      "control": "sed -i '/document.addEventListener(\"visibilitychange\"/,+2d' frontend/apps/web/app.js",
+      "waiver": null
+    },
+    {
+      "id": "usage-report-backend-aggregation",
+      "text": "Burn rate и прогноз исчерпания считаются в sova_ledger, а не в браузере",
+      "scope": [
+        "backend/sova_ledger/report.ml", "backend/sova_ledger/json.ml",
+        "backend/test/report_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0004-observability-dashboard.md",
+        "section": null,
+        "digest": "e9c19d64cf0c1b117407fdd226a5a11e53741b08089d6c0aed3048fb31746463",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Burn rate всегда ноль или прогноз выдумывается при нулевом расходе",
+      "register": "fact",
+      "control": "sed -i 's#Some (used /. elapsed_seconds [*]. 3600[.]0)#Some 0.0#' backend/sova_ledger/report.ml",
+      "waiver": null
     }
   ]
 }

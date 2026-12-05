@@ -1,6 +1,6 @@
 (tests
- (names domain_test doska_client_test ledger_test)
- (modules domain_test doska_client_test ledger_test)
+ (names domain_test doska_client_test ledger_test report_test)
+ (modules domain_test doska_client_test ledger_test report_test)
  (libraries sova_domain sova_doska sova_ledger alcotest))
 
 (rule
