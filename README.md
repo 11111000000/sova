@@ -73,6 +73,12 @@ Doska-конфигурация берётся только из окружени
 
 ## Документы
 
-- `docs/adr/0001-sova-planner.md` — архитектурное решение.
-- `AGENTS.md` — правила разработки.
+- `docs/handoff.md` — входная точка для нового агента.
+- `docs/philosophy.md` — принципы и философия продукта.
+- `docs/architecture.md` — текущая архитектура и контракты.
+- `docs/decision-log.md` — решения владельца и rejected alternatives.
+- `docs/open-questions.md` — открытые вопросы.
+- `docs/adr/0001-sova-planner.md` — базовое ADR.
+- `docs/adr/0002-math-coding.md` — включение math-coding.
+- `AGENTS.md` — правила разработки и math-coding.
 - `frontend/PRACTICES.md` — стандарт фронтенда.

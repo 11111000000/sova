@@ -1,0 +1,212 @@
+{
+  "schema_version": 7,
+  "goal": {
+    "text": "Sova Planner даёт объяснимый advisory-план по внешним задачам с учётом токенных окон, политик и внимания человека",
+    "scope": [ "backend/", "frontend/", "docs/", "scripts/" ],
+    "by": "Peter",
+    "at": 1796462264,
+    "reason": "расширение SCOPE для verifier’а handoff: скрипт проверки передаточных документов лежит в scripts/"
+  },
+  "claims": [
+    {
+      "id": "advisory-plan-protected-budget",
+      "text": "Advisory-план выбирает P0 раньше P1 и не позволяет P2/P3 расходовать защищённый резерв P0/P1",
+      "scope": [
+        "backend/sova_domain/plan.ml", "backend/sova_domain/priority.ml",
+        "backend/test/domain_test.ml", "backend/test/ledger_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0001-sova-planner.md",
+        "section": null,
+        "digest": "cc605618658f1f019bce99b06c1acedaedc57094bb2a794e0e3d89bd720b2ae1",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "high",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "P2/P3 может занять токены, зарезервированные для P0/P1, или P0 теряет приоритет",
+      "register": "fact",
+      "control": "sed -i 's/protected_budget_guard/protected_budget_broken/' backend/sova_domain/plan.ml",
+      "waiver": null
+    },
+    {
+      "id": "doska-tasksource-boundary",
+      "text": "Doska response items нормализуются в TaskProjection, а неизвестный приоритет вызывает отказ границы",
+      "scope": [
+        "backend/sova_doska/client.ml", "backend/test/doska_client_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0001-sova-planner.md",
+        "section": null,
+        "digest": "cc605618658f1f019bce99b06c1acedaedc57094bb2a794e0e3d89bd720b2ae1",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "high",
+      "archived": true,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Неизвестный приоритет Dosка превращается в p0/p1/p2/p3 или задача теряется",
+      "register": "fact",
+      "control": "sed -i 's/| \"p1\" -> Ok P1/| \"p1\" -> Error \"broken\"/' backend/sova_doska/client.ml",
+      "waiver": null
+    },
+    {
+      "id": "resource-ledger-persistence",
+      "text": "Resource Ledger добавляет окно, записывает usage event в подходящее окно и сохраняет ledger идемпотентно",
+      "scope": [ "backend/sova_ledger", "backend/test/ledger_test.ml" ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0001-sova-planner.md",
+        "section": null,
+        "digest": "cc605618658f1f019bce99b06c1acedaedc57094bb2a794e0e3d89bd720b2ae1",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "high",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Usage event теряется, не обновляет окно или повторяется с тем же id",
+      "register": "fact",
+      "control": "sed -i 's/usage_events = event :: (usage_events_of ledger)/usage_events = []/' backend/sova_ledger/ledger.ml",
+      "waiver": null
+    },
+    {
+      "id": "frontend-reason-format",
+      "text": "Frontend core превращает reason codes в стабильные человекочитаемые причины",
+      "scope": [
+        "frontend/packages/core/src/logic/format.ts",
+        "frontend/packages/core/test/format.test.ts"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "frontend/PRACTICES.md",
+        "section": null,
+        "digest": "19e510152499a01f6c567e263094359ad0b6c7da719803e9afb6edf06ac4b5fe",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c bash -c 'npm --prefix frontend ci && npm --prefix frontend run test'"
+        }
+      ],
+      "falsifier": "Пользователь видит технический код вместо причины решения планировщика",
+      "register": "fact",
+      "control": "sed -i 's/защищён резерв P0\\/P1/защищён broken reserve/' frontend/packages/core/src/logic/format.ts",
+      "waiver": null
+    },
+    {
+      "id": "live-doska-api-contract",
+      "text": "HTTP contract поднимает fake Doska API и проверяет нормализацию задач, live advisory-план и порядок P0/P1",
+      "scope": [
+        "backend/sova_api", "backend/sova_doska", "backend/sova_ledger",
+        "backend/sova_cli", "backend/test/api_contract_test.sh"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0001-sova-planner.md",
+        "section": null,
+        "digest": "cc605618658f1f019bce99b06c1acedaedc57094bb2a794e0e3d89bd720b2ae1",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "high",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Sova возвращает пустой или переставленный план и не проходит полный путь от Dosка source до PlanVersion",
+      "register": "fact",
+      "control": "sed -i 's#\"/api/v1/doska/plan\"#\"/api/v1/doska/broken\"#' backend/sova_api/server.ml",
+      "waiver": null
+    },
+    {
+      "id": "doska-tasksource-normalization",
+      "text": "Doska response items нормализуются в TaskProjection, а неизвестный приоритет вызывает отказ границы",
+      "scope": [
+        "backend/sova_doska/client.ml", "backend/test/doska_client_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0001-sova-planner.md",
+        "section": null,
+        "digest": "cc605618658f1f019bce99b06c1acedaedc57094bb2a794e0e3d89bd720b2ae1",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "high",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Неизвестный приоритет Doska превращается в p0/p1/p2/p3 или задача теряется",
+      "register": "fact",
+      "control": "sed -i 's/| \"p1\" -> Ok P1/| \"p1\" -> Error \"broken\"/' backend/sova_doska/client.ml",
+      "waiver": null
+    },
+    {
+      "id": "session-handoff-integrity",
+      "text": "Handoff содержит цели, границы, решения, команды и предупреждения, необходимые новому агенту для продолжения Sova",
+      "scope": [
+        "docs/handoff.md", "docs/decision-log.md", "docs/philosophy.md",
+        "docs/architecture.md", "scripts/check_handoff.sh"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/handoff.md",
+        "section": null,
+        "digest": "6f7bd1285b7953b4adc3e23170ac72d398050f462a8c71016cc7fda9556d6179",
+        "review": {
+          "by": "Peter",
+          "reason": "handoff дополнен списком активных claims, mathc-командами и правилом не коммитить .math evidence; содержание соответствует принятому решению D-SOVA-008",
+          "at": 1796462300,
+          "previous_digest": "e829572c5d507da82dd756a9d6a83825e5fbd444229136fd5b14cac374e5d212"
+        }
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "sh scripts/check_handoff.sh" }
+      ],
+      "falsifier": "Новый агент теряет именование, advisory-only границу, math-coding команды или запрет второго источника правды",
+      "register": "fact",
+      "control": "sh scripts/break_handoff.sh",
+      "waiver": null
+    }
+  ]
+}

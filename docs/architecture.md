@@ -1,0 +1,155 @@
+# Архитектура Sova
+
+Дата обновления: 2026-12-05  
+Статус: действующая архитектура MVP  
+Владелец: Peter
+
+## Продукт и модуль
+
+**Sova** — модульная коробка планирования AI-работы.
+
+**Sova Planner** — bounded context, который строит advisory-план из внешних
+задач, ресурсных окон, политик и фактов выполнения.
+
+Sova не заменяет Doska. Doska остаётся трекером обязательств и первым
+TaskSource. Later Sova может читать Jira, Linear и GitHub Projects через тот же
+контракт.
+
+## Текущая форма
+
+MVP 0 — **advisory-only**. Sova читает задачи и предлагает план. Автозапуск
+агентов выключен. Следующие режимы включаются только отдельным решением
+владельца:
+
+1. **Advisory** — предложить и объяснить.
+2. **Semi-auto** — выполнять заранее разрешённые действия внутри guardrails.
+3. **Autonomous** — планировать и запускать агентов по явной политике.
+
+## Стек
+
+| Слой | Технология | Правило |
+|---|---|---|
+| Backend | OCaml 5 + Dune | чистый домен; `-w +8 -warn-error +a`; `result` вместо исключений |
+| API | Dream + Yojson | нормализация JSON только на границе |
+| Frontend core | TypeScript strict | чистая логика без DOM |
+| Frontend UI | vanilla Web/JS + CSS tokens | фреймворк только при доказанной необходимости |
+| Dev environment | Nix | проверки должны работать там, где их запускают |
+
+## Bounded contexts
+
+| Контекст | Владение | Не делает |
+|---|---|---|
+| TaskSource | чтение внешнего трекера | изменение внешней системы по умолчанию |
+| TaskProjection | нормализованная проекция задачи | владение истиной задачи |
+| Policy Engine | правила приоритета, резерва, WIP | автономную смену политики |
+| Resource Ledger | окна, usage events, policy, неопределённость | фальшивую точность |
+| Planner | PlanVersion, reason codes, stop conditions | автозапуск в MVP |
+| Attention Broker | очередь вопросов человеку | поток уведомлений вне окна |
+| Execution Bridge | запуск/чекпоинт/отмена агентов | человеческую приёмку |
+| Feedback Loop | прогноз vs факт | переписывание фактов внешних систем |
+
+## Контракты
+
+### TaskSource
+
+Минимальный контракт источника задач:
+
+- `source`, `external_id`, `ref`;
+- `title`, `status`, `priority`, `due_at`;
+- идемпотентная проекция и обнаружение конфликтов;
+- capabilities: read, comment, transition.
+
+Первый адаптер: Doska `GET /api/v1/tasks/mine`.
+
+### ResourceProvider
+
+Окно имеет `provider`, `kind`, `starts_at`, `ends_at`, `capacity_tokens` и
+`used_tokens`. Поддерживаются виды `five_hour`, `weekly` и `manual`. Пересечение
+окон одного provider + kind запрещено; окна разных видов могут перекрываться.
+
+### UsageEvent
+
+Usage event фиксирует источник, задачу, окно, время и расход
+`input_tokens + output_tokens`. Повторный `id` отклоняется. Запись увеличивает
+`used_tokens` подходящего окна.
+
+### PolicySet
+
+Policy принадлежит человеку. В MVP хранится:
+
+- `max_active_tasks`;
+- `protected_tokens` — резерв для P0/P1;
+- `default_token_p50`;
+- `default_token_p80`.
+
+### PlanVersion
+
+План — версионируемая проекция с:
+
+- `selected_tasks`;
+- `deferred_tasks` и причиной отложения;
+- `reason_codes`;
+- explanation;
+- будущими stop conditions и policy hash.
+
+## Текущие API
+
+| Метод и путь | Назначение |
+|---|---|
+| `GET /healthz` | живость |
+| `GET /api/v1/version` | версия и режим |
+| `POST /api/v1/plan` | synthetic advisory-план |
+| `GET /api/v1/doska/tasks` | живая проекция задач Doska |
+| `GET /api/v1/doska/plan` | план по живым задачам и ledger |
+| `GET /api/v1/resources/ledger` | окна, usage events, policy |
+| `POST /api/v1/resources/windows` | добавить окно |
+| `POST /api/v1/resources/usage` | зафиксировать расход |
+| `POST /api/v1/resources/policy` | обновить policy |
+
+## Persistence
+
+В MVP Resource Ledger хранится в JSON-файле:
+
+```sh
+~/.local/state/sova/resource-ledger.json
+```
+
+Переопределение:
+
+```sh
+SOVA_LEDGER_PATH=/path/to/resource-ledger.json
+```
+
+Запись атомарная: temporary file, rename, права `0600`. Обновление идёт под
+`flock`. Для solo-профиля этого достаточно. Переход на SQLite или PostgreSQL
+возможен без изменения домена, когда появится многопользовательский доступ.
+
+## Интеграция Doska
+
+Конфигурация только из окружения:
+
+```sh
+DOSKA_URL
+DOSKA_TOKEN
+```
+
+Токен передаётся curl через stdin-конфиг и не попадает в argv. Sova читает
+Doska read-only. Она не меняет статусы и не пересчитывает git-факты.
+
+## Правила границ
+
+1. Домен не знает про HTTP, БД и JSON.
+2. API и адаптеры нормализуют внешние данные на границе.
+3. Добавление статуса, приоритета или источника ломает все неполные `match`.
+4. План не становится источником правды.
+5. Execution не включается без capability и человеческого решения.
+
+## Что будет дальше
+
+1. Calibration: сравнение p50/p80 с фактом.
+2. Human attention queue: opt-in окна и пакетные вопросы.
+3. Guarded execution: capability-токены, checkpoint, cancel, audit.
+4. Второй TaskSource: Jira, Linear или GitHub Projects.
+5. Enterprise profile: tenancy, SSO, RBAC, audit, retention.
+
+Подробности эксплуатации и стартовые команды — `docs/handoff.md`.

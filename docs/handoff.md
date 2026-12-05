@@ -1,0 +1,157 @@
+# Handoff — Sova для нового агента
+
+Этот документ — входная точка. Читай его раньше кода.
+
+## Один абзац
+
+**Sova** — модульная коробка планирования AI-работы. **Sova Planner** читает
+внешние задачи (первый источник — Doska), учитывает токенные окна, policy и
+ресурсы, строит advisory-план с reason codes и откладывает работу, если бюджет
+или окно не позволяют. Автозапуск агентов выключен. Sova не второй трекер:
+источник правды о задаче остаётся во внешнем трекере.
+
+## Порядок чтения
+
+1. `AGENTS.md` — операционные правила и math-coding блок.
+2. `docs/philosophy.md` — принципы и rejected ideas.
+3. `docs/adr/0001-sova-planner.md` — базовое архитектурное решение.
+4. `docs/architecture.md` — текущая архитектура и контракты.
+5. `docs/decision-log.md` — хронология решений владельца.
+6. `docs/plan.md` — план MVP.
+7. `docs/open-questions.md` — нерешённые вопросы.
+8. `frontend/PRACTICES.md` — стандарт фронтенда.
+9. `spec.json` — AIM, SCOPE и claims math-coding.
+
+## Ключевые факты
+
+- **Продукт:** Sova.
+- **Планировщик:** Sova Planner.
+- **Владелец:** Peter.
+- **Дата основания:** 2026-12-03/04.
+- **Стек:** OCaml 5 + Dune backend; TypeScript core + vanilla frontend.
+- **Режим:** advisory-only.
+- **Первый TaskSource:** Doska.
+- **Ledger:** локальный JSON v1, atomic write, `flock`.
+- **Хранилище по умолчанию:** `~/.local/state/sova/resource-ledger.json`.
+- **Конфиг Doska:** `DOSKA_URL` и `DOSKA_TOKEN`, только окружение.
+- **Paseo:** проект `Sova` (`prj_22bf540a72502e8b`), workspace «Каркас Sova
+  Planner» (`wks_8cdcc3b0653dc2d7`).
+
+## Границы, которые нельзя ломать
+
+1. Sova не второй трекер. `TaskProjection` — проекция, не источник правды.
+2. Домен не знает про HTTP, БД и JSON.
+3. Execution не включается без отдельного решения владельца и capability-прав.
+4. Агент не переписывает policy и не присваивает человеческую приёмку.
+5. Зелёный результат без negative control не считается доказательством.
+6. Секреты не попадают в код, тесты, argv и логи.
+7. Human attention — opt-in; не моделировать псевдонаучные «биоритмы».
+
+## Текущее состояние
+
+Реализовано:
+
+- OCaml-домен advisory-плана;
+- HTTP API Dream;
+- Doska adapter;
+- Resource Ledger;
+- live Doska endpoints;
+- минимальный web UX;
+- OCaml/Alcotest тесты;
+- frontend typecheck/tests/build;
+- HTTP contract test с fake Doska;
+- math-coding v7 и стартовые claims.
+
+Не реализовано:
+
+- calibration оценок;
+- human attention queue;
+- guarded execution;
+- capability-токены;
+- Jira/Linear/GitHub Projects;
+- multi-tenant/SSO/RBAC/audit;
+- production installer.
+
+## Команды
+
+```sh
+nix develop -c dune build --root backend
+nix develop -c dune runtest --root backend
+npm --prefix frontend install
+npm --prefix frontend run typecheck
+npm --prefix frontend run test
+npm --prefix frontend run build
+mathc doctor
+mathc map
+mathc next
+mathc run
+sh scripts/check_handoff.sh
+```
+
+Evidence `.math/` не коммитится. Спецификация — `spec.json`; её не правят
+руками. Изменяют через `mathc add`, `mathc amend`, `mathc archive`.
+
+Запуск сервера:
+
+```sh
+nix develop -c dune exec --root backend ./sova_cli/sova.exe -- serve --port 8610
+```
+
+Запуск фронтенда в разработке:
+
+```sh
+npm --prefix frontend/apps/web run serve
+```
+
+## Environment для Doska
+
+```sh
+export DOSKA_URL="..."
+export DOSKA_TOKEN="..."
+```
+
+Не записывай значения в репозиторий и не печатай токен. Если файлов
+`~/.doska/url` и `~/.doska/token` нет, live-проверку Doska не имитируй: она
+остаётся неподтверждённой. Fake-server contract test проверяет форму
+интеграции, но не живой доступ.
+
+## Как работать по math-coding
+
+Статус на 2026-12-05: `mathc run` — green по шести активным claims. uncovered
+список сообщается вместе с green и остаётся advisory; он не превращается в
+скрытый долг.
+
+Активные claims:
+
+1. `advisory-plan-protected-budget`
+2. `doska-tasksource-normalization`
+3. `resource-ledger-persistence`
+4. `frontend-reason-format`
+5. `live-doska-api-contract`
+6. `session-handoff-integrity`
+
+1. Изменил архитектуру или ADR — `mathc re-evaluate`.
+2. Новое правило — новый claim с verifier и control.
+3. Control обязан менять предмет и ломать verifier.
+4. `mathc run` перед коммитом существенного правила.
+5. Сообщай green вместе с `uncovered`, unknown и infrastructure failures.
+6. `review-source`, `waive`, `authorize`, approval — только человек.
+
+## Первые шаги нового агента
+
+1. `git status --short --branch`.
+2. Прочитай этот файл и `docs/decision-log.md`.
+3. `mathc doctor`.
+4. `mathc map` и `mathc next`.
+5. Запусти гейты из раздела «Команды».
+6. Работай в ветке; прямые коммиты в `main` не нужны без указания владельца.
+
+## Приоритет следующего среза
+
+Рекомендуемый порядок:
+
+1. Calibration report по usage events.
+2. Human attention queue и opt-in окна.
+3. Capability model для guarded execution.
+4. Второй TaskSource через общий `TaskSource` контракт.
+5. Solo installer / box packaging.
