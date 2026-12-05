@@ -21,6 +21,9 @@
     "planner": {
       "type": "service",
       "command": "nix develop -c dune exec --root backend ./sova_cli/sova.exe -- serve --port 8610"
+    },
+    "web-wiring": {
+      "command": "sh scripts/check_web_wiring.sh"
     }
   }
 }

@@ -13,10 +13,10 @@ let window ?(id = "w5h") ?(provider = "openai") ?(used = None) () =
     used_tokens = used;
   }
 
-let usage ?(id = "u1") ?(window_id = None) ?(started = now -. 600.0) ?(ended = now -. 300.0) () =
+let usage ?(id = "u1") ?(provider = "openai") ?(window_id = None) ?(started = now -. 600.0) ?(ended = now -. 300.0) () =
   {
     id;
-    provider = "openai";
+    provider;
     source = "doska";
     external_id = "dsk-1";
     window_id;
@@ -94,6 +94,36 @@ let tests =
         match plan.deferred_tasks with
         | [deferred] -> Alcotest.(check string) "reason" "protected_budget_guard" deferred.reason
         | _ -> Alcotest.fail "ожидалась защита резерва" );
+    ( "usage с window_id чужого провайдера отклоняется",
+      `Quick,
+      fun () ->
+        let ledger = Sova_ledger.Ledger.default in
+        let openai = window ~id:"w-openai" ~provider:"openai" () in
+        let anthropic = window ~id:"w-anthropic" ~provider:"anthropic" () in
+        match (Sova_ledger.Ledger.add_window ledger openai, Sova_ledger.Ledger.add_window ledger anthropic) with
+        | Ok ledger, Ok _ledger -> (
+            match
+              Sova_ledger.Ledger.record_usage
+                ledger
+                (usage ~provider:"anthropic" ~window_id:(Some "w-openai") ())
+            with
+            | Error error -> Alcotest.(check bool) "reason" true (String.length error > 0)
+            | Ok _ -> Alcotest.fail "usage не должен списываться в чужое окно")
+        | _ -> Alcotest.fail "подготовка окон не удалась" );
+    ( "usage вне границ окна с window_id отклоняется",
+      `Quick,
+      fun () ->
+        let ledger = Sova_ledger.Ledger.default in
+        match Sova_ledger.Ledger.add_window ledger (window ~id:"w-openai" ~provider:"openai" ()) with
+        | Error error -> Alcotest.fail error
+        | Ok ledger -> (
+            match
+              Sova_ledger.Ledger.record_usage
+                ledger
+                (usage ~window_id:(Some "w-openai") ~started:(now -. 7200.0) ~ended:(now -. 7000.0) ())
+            with
+            | Error error -> Alcotest.(check bool) "reason" true (String.length error > 0)
+            | Ok _ -> Alcotest.fail "usage вне окна не должен сохраняться") );
   ]
 
 let () = Alcotest.run "sova_ledger" [ ( "resource ledger", tests ) ]

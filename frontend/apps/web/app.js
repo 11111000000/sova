@@ -1,3 +1,7 @@
+import { SovaClient, formatEpochSeconds, formatReasons, reasonLabel } from "./vendor/index.js";
+
+const client = new SovaClient({ baseUrl: window.location.origin });
+
 const elements = {
   refresh: document.querySelector("#refresh"),
   status: document.querySelector("#status"),
@@ -17,18 +21,6 @@ const elements = {
   windows: document.querySelector("#windows"),
 };
 
-const reasonLabels = {
-  overdue: "просрочено",
-  deadline_within_24h: "срок в сутки",
-  deadline_within_week: "срок в неделю",
-  no_deadline: "без срока",
-  priority_p0: "приоритет P0",
-  priority_p1: "приоритет P1",
-  no_resource_window: "нет ресурсного окна",
-  protected_budget_guard: "защищён резерв P0/P1",
-  not_enough_tokens_in_window: "не хватает токенов",
-};
-
 const kindLabels = {
   five_hour: "5 часов",
   weekly: "неделя",
@@ -44,11 +36,9 @@ function showError(message) {
   elements.error.hidden = !message;
 }
 
-async function requestJson(path, init) {
-  const response = await fetch(path, init);
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`);
-  return body;
+function unwrap(result) {
+  if (!result.ok) throw new Error(result.error);
+  return result.value;
 }
 
 function item(parent, primary, secondary) {
@@ -69,12 +59,16 @@ function renderPlan(plan) {
   elements.selected.replaceChildren();
   elements.deferred.replaceChildren();
   for (const task of plan.selected_tasks) {
-    const reasons = task.reason_codes.map((code) => reasonLabels[code] ?? code).join(" · ");
-    item(elements.selected, `${task.ref} — ${task.title}`, `${task.priority.toUpperCase()} · p80 ${task.token_p80} · ${reasons}`);
+    const reasons = formatReasons(task.reason_codes);
+    const due = task.due_at === null ? "" : ` · до ${formatEpochSeconds(task.due_at)}`;
+    item(
+      elements.selected,
+      `${task.ref} — ${task.title}`,
+      `${task.priority.toUpperCase()} · p80 ${task.token_p80}${due} · ${reasons}`,
+    );
   }
   for (const deferred of plan.deferred_tasks) {
-    const reason = reasonLabels[deferred.reason] ?? deferred.reason;
-    item(elements.deferred, `${deferred.task.ref} — ${deferred.task.title}`, reason);
+    item(elements.deferred, `${deferred.task.ref} — ${deferred.task.title}`, reasonLabel(deferred.reason));
   }
   elements.plan.hidden = false;
 }
@@ -101,9 +95,12 @@ async function refreshPlan() {
   showError("");
   setStatus("Sova читает Doska и строит план...");
   try {
-    const plan = await requestJson("/api/v1/doska/plan");
+    const plan = unwrap(await client.doskaPlan());
     renderPlan(plan);
-    setStatus(`План ${plan.id} построен.`);
+    const blockedByWindows =
+      plan.selected_tasks.length === 0 &&
+      plan.deferred_tasks.every((deferred) => deferred.reason === "no_resource_window");
+    setStatus(blockedByWindows ? "План пуст: добавьте токенное окно ниже." : `План ${plan.id} построен.`);
   } catch (error) {
     setStatus("Не удалось построить план.");
     showError(String(error));
@@ -112,14 +109,14 @@ async function refreshPlan() {
 
 async function refreshLedger() {
   try {
-    const ledger = await requestJson("/api/v1/resources/ledger");
+    const ledger = unwrap(await client.ledger());
     renderLedger(ledger);
   } catch (error) {
     showError(String(error));
   }
 }
 
-async function localTimeToSeconds(value) {
+function localTimeToSeconds(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) throw new Error("Некорректное время окна");
   return Math.round(date.getTime() / 1000);
@@ -136,15 +133,11 @@ elements.windowForm.addEventListener("submit", async (event) => {
       id: `w_${Date.now()}`,
       provider: elements.provider.value.trim(),
       kind: elements.kind.value,
-      starts_at: await localTimeToSeconds(elements.starts.value),
-      ends_at: await localTimeToSeconds(elements.ends.value),
+      starts_at: localTimeToSeconds(elements.starts.value),
+      ends_at: localTimeToSeconds(elements.ends.value),
       capacity_tokens: Number(elements.capacity.value),
     };
-    await requestJson("/api/v1/resources/windows", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(window),
-    });
+    unwrap(await client.addWindow(window));
     setStatus("Окно сохранено.");
     await refreshLedger();
   } catch (error) {

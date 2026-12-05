@@ -59,9 +59,23 @@ let add_window (ledger : Sova_domain.Types.ledger) (window : resource_window) : 
          (Sova_domain.Types.window_kind_to_string window.kind))
   else Ok { ledger with windows = window :: (windows_of ledger) }
 
-let matching_window (ledger : Sova_domain.Types.ledger) (event : usage_event) : resource_window option =
+(* Явный window_id — это доверенная ссылка только после проверки: провайдер
+   и время события обязаны принадлежать окну, иначе расход уйдёт в чужую квоту. *)
+let matching_window (ledger : Sova_domain.Types.ledger) (event : usage_event) :
+  (resource_window, string) result =
   match event.window_id with
-  | Some id -> List.find_opt (fun (window : resource_window) -> String.equal window.id id) (windows_of ledger)
+  | Some id -> (
+     match List.find_opt (fun (window : resource_window) -> String.equal window.id id) (windows_of ledger) with
+     | None -> Error (Printf.sprintf "UsageEvent: окно с id %s не найдено" id)
+     | Some window ->
+         if not (String.equal window.provider event.provider) then
+           Error
+             (Printf.sprintf
+                "UsageEvent: провайдер события %s не совпадает с окном %s (%s)"
+                event.provider id window.provider)
+         else if event.started_at < window.starts_at || event.ended_at > window.ends_at then
+           Error (Printf.sprintf "UsageEvent: событие вне границ окна %s" id)
+         else Ok window)
   | None ->
       (windows_of ledger)
       |> List.filter (fun (window : resource_window) ->
@@ -70,7 +84,9 @@ let matching_window (ledger : Sova_domain.Types.ledger) (event : usage_event) : 
              && event.ended_at <= window.ends_at)
       |> List.sort (fun (a : resource_window) (b : resource_window) -> compare a.starts_at b.starts_at)
       |> List.rev
-      |> (function [] -> None | latest :: _ -> Some latest)
+      |> (function
+         | [] -> Error "UsageEvent: не найдено подходящее ресурсное окно"
+         | latest :: _ -> Ok latest)
 
 let record_usage (ledger : Sova_domain.Types.ledger) (event : usage_event) : (Sova_domain.Types.ledger, string) result =
   if event.started_at > event.ended_at then
@@ -81,27 +97,25 @@ let record_usage (ledger : Sova_domain.Types.ledger) (event : usage_event) : (So
   else if List.exists (fun (item : usage_event) -> String.equal item.id event.id) (usage_events_of ledger) then
     Error (Printf.sprintf "UsageEvent с id %s уже существует" event.id)
   else
-    match matching_window ledger event with
-    | None -> Error "UsageEvent: не найдено подходящее ресурсное окно"
-    | Some window ->
-        let extra = total_tokens event in
-        let updated =
-          List.map
-            (fun (item : resource_window) ->
-              if String.equal item.id window.id then
-                {
-                  item with
-                  used_tokens = Some (Option.value ~default:0.0 item.used_tokens +. extra);
-                }
-              else item)
-            (windows_of ledger)
-        in
-        Ok
-          {
-            ledger with
-            windows = updated;
-            usage_events = event :: (usage_events_of ledger);
-          }
+    let* window = matching_window ledger event in
+    let extra = total_tokens event in
+    let updated =
+      List.map
+        (fun (item : resource_window) ->
+          if String.equal item.id window.id then
+            {
+              item with
+              used_tokens = Some (Option.value ~default:0.0 item.used_tokens +. extra);
+            }
+          else item)
+        (windows_of ledger)
+    in
+    Ok
+      {
+        ledger with
+        windows = updated;
+        usage_events = event :: (usage_events_of ledger);
+      }
 
 let set_policy (ledger : Sova_domain.Types.ledger) (policy : policy) : (Sova_domain.Types.ledger, string) result =
   let* () = validate_policy policy in

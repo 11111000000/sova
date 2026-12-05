@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Проверяет, что веб-UI реально подключён к API и @sova/core:
+# Dream раздаёт apps/web, app.js импортирует vendor-сборку core,
+# а preflight отражает разрешённый origin. Живёт вне dune-песочницы,
+# потому что читает исходники фронтенда и поднимает loopback-сервер.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$repo"
+
+exe="$repo/backend/_build/default/sova_cli/sova.exe"
+nix develop -c dune build --root backend >/dev/null
+
+if [[ ! -x "$exe" ]]; then
+  echo "sova.exe не собрался: $exe" >&2
+  exit 1
+fi
+
+if [[ ! -d frontend/node_modules ]]; then
+  npm --prefix frontend ci --no-audit --no-fund >/dev/null
+fi
+npm --prefix frontend run build >/dev/null
+
+work="${TMPDIR:-/tmp}/sova-web-wiring-$$"
+mkdir -p "$work"
+port=$((18000 + RANDOM % 1000))
+sova_pid=""
+
+cleanup() {
+  [[ -n "$sova_pid" ]] && kill "$sova_pid" 2>/dev/null || true
+  [[ -n "$sova_pid" ]] && wait "$sova_pid" 2>/dev/null || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+SOVA_WEB_ROOT="$repo/frontend/apps/web" \
+"$exe" serve --port "$port" >"$work/sova.log" 2>&1 &
+sova_pid=$!
+
+ready=false
+for _ in $(seq 1 100); do
+  if curl -fsS "http://127.0.0.1:$port/healthz" >/dev/null 2>&1; then
+    ready=true
+    break
+  fi
+  sleep 0.1
+done
+if [[ "$ready" != true ]]; then
+  echo "Sova не поднялся" >&2
+  cat "$work/sova.log" >&2
+  exit 1
+fi
+
+# Корень отдаёт реальный index.html — UI живёт в том же origin, что API
+curl -fsS "http://127.0.0.1:$port/" >"$work/index.html"
+grep -q '<title>Sova' "$work/index.html"
+
+# app.js использует core-клиент и не дублирует собственный requestJson
+curl -fsS "http://127.0.0.1:$port/app.js" >"$work/app.js"
+grep -q './vendor/index.js' "$work/app.js"
+grep -q 'SovaClient' "$work/app.js"
+if grep -q 'requestJson' "$work/app.js"; then
+  echo "app.js снова дублирует HTTP-слой вместо @sova/core" >&2
+  exit 1
+fi
+
+# vendor-сборка @sova/core доступна браузеру
+curl -fsS "http://127.0.0.1:$port/vendor/index.js" >"$work/vendor.js"
+grep -q 'client.js' "$work/vendor.js"
+curl -fsS "http://127.0.0.1:$port/vendor/client.js" >"$work/vendor-client.js"
+grep -q 'SovaClient' "$work/vendor-client.js"
+curl -fsS "http://127.0.0.1:$port/styles.css" >/dev/null
+
+# Preflight отражает разрешённый origin, а не зашитый localhost
+curl -fsS -X OPTIONS -H 'Origin: http://127.0.0.1:8610' \
+  -D "$work/preflight.headers" -o /dev/null \
+  "http://127.0.0.1:$port/api/v1/doska/tasks"
+tr -d '\r' <"$work/preflight.headers" >"$work/preflight.clean"
+grep -qi '^access-control-allow-origin: http://127.0.0.1:8610$' "$work/preflight.clean"
+
+printf 'web wiring ok\n'

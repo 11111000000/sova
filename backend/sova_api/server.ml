@@ -28,6 +28,38 @@ let plan request =
   | exception Yojson.Json_error message ->
       respond ~status:`Bad_Request (error_json ("тело не разобрано: " ^ message))
 
+(* Один origin — и API, и статика: фронтенд ходит по относительным путям без
+   CORS-танцев. Nix-пакет собирается без ../frontend, поэтому UI включается
+   только когда дерево найдено; API продолжает работать без него. *)
+let web_root () =
+  let has_index root = Sys.file_exists (Filename.concat root "index.html") in
+  let env_root =
+    match Sys.getenv_opt "SOVA_WEB_ROOT" with
+    | Some root when String.trim root <> "" -> Some (String.trim root)
+    | _ -> None
+  in
+  let candidates =
+    match env_root with Some root -> [ root ] | None -> []
+    @ [ "frontend/apps/web"; "../frontend/apps/web"; "apps/web"; "." ]
+  in
+  List.find_opt has_index candidates
+
+(* Dream.static отклоняет пустой путь, поэтому корень отдаём явно. *)
+let serve_index root _request =
+  let path = Filename.concat root "index.html" in
+  let text =
+    try
+      let ic = open_in_bin path in
+      let length = in_channel_length ic in
+      let content = really_input_string ic length in
+      close_in ic;
+      Some content
+    with Sys_error _ -> None
+  in
+  match text with
+  | None -> Dream.respond ~status:`Not_Found ""
+  | Some content -> Dream.html content
+
 let routes =
   [
     Dream.get "/healthz" healthz;
@@ -35,33 +67,24 @@ let routes =
     Dream.post "/api/v1/plan" plan;
     Dream.get "/api/v1/doska/tasks" Doska.tasks;
     Dream.get "/api/v1/doska/plan" Doska.plan;
-    Dream.options "/api/v1/doska/tasks" Resources.preflight;
-    Dream.options "/api/v1/doska/plan" Resources.preflight;
-    Dream.options "/api/v1/resources/ledger" Resources.preflight;
-    Dream.options "/api/v1/resources/windows" Resources.preflight;
-    Dream.options "/api/v1/resources/usage" Resources.preflight;
-    Dream.options "/api/v1/resources/policy" Resources.preflight;
+    Dream.options "/api/v1/doska/tasks" Cors.preflight;
+    Dream.options "/api/v1/doska/plan" Cors.preflight;
+    Dream.options "/api/v1/resources/ledger" Cors.preflight;
+    Dream.options "/api/v1/resources/windows" Cors.preflight;
+    Dream.options "/api/v1/resources/usage" Cors.preflight;
+    Dream.options "/api/v1/resources/policy" Cors.preflight;
     Dream.get "/api/v1/resources/ledger" Resources.ledger;
     Dream.post "/api/v1/resources/windows" Resources.add_window;
     Dream.post "/api/v1/resources/usage" Resources.record_usage;
     Dream.post "/api/v1/resources/policy" Resources.set_policy;
   ]
-let allowed_origin = function
-  | Some ("http://localhost:8610" | "http://127.0.0.1:8610") -> true
-  | _ -> false
-
-let add_cors response request =
-  match Dream.header request "origin" with
-  | Some origin when allowed_origin (Some origin) ->
-      let () =
-        Dream.add_header response "Access-Control-Allow-Origin" origin
-      in
-      let () = Dream.add_header response "Vary" "Origin" in
-      response
-  | _ -> response
+  @ (match web_root () with
+    | Some root ->
+        [ Dream.get "/" (serve_index root); Dream.get "/**" (Dream.static root) ]
+    | None -> [])
 
 let handler request =
   let* response = Dream.router routes request in
-  Lwt.return (add_cors response request)
+  Lwt.return (Cors.add_cors response request)
 
 let run port = Dream.run ~interface:"127.0.0.1" ~port handler

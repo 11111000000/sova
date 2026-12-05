@@ -15,12 +15,13 @@
 1. `AGENTS.md` — операционные правила и math-coding блок.
 2. `docs/philosophy.md` — принципы и rejected ideas.
 3. `docs/adr/0001-sova-planner.md` — базовое архитектурное решение.
-4. `docs/architecture.md` — текущая архитектура и контракты.
-5. `docs/decision-log.md` — хронология решений владельца.
-6. `docs/plan.md` — план MVP.
-7. `docs/open-questions.md` — нерешённые вопросы.
-8. `frontend/PRACTICES.md` — стандарт фронтенда.
-9. `spec.json` — AIM, SCOPE и claims math-coding.
+4. `docs/adr/0003-same-origin-ui-and-rule-boundaries.md` — same-origin UI.
+5. `docs/architecture.md` — текущая архитектура и контракты.
+6. `docs/decision-log.md` — хронология решений владельца.
+7. `docs/plan.md` — план MVP.
+8. `docs/open-questions.md` — нерешённые вопросы.
+9. `frontend/PRACTICES.md` — стандарт фронтенда.
+10. `spec.json` — AIM, SCOPE и claims math-coding.
 
 ## Ключевые факты
 
@@ -60,6 +61,10 @@
 - OCaml/Alcotest тесты;
 - frontend typecheck/tests/build;
 - HTTP contract test с fake Doska;
+- same-origin web UI: Dream раздаёт `apps/web`, app.js использует
+  `@sova/core` через vendor-сборку, проводка проверяется скриптом;
+- ISO-8601 `due_at` на границе Doska, WIP-лимит `max_active_tasks`,
+  валидация `window_id` у usage event, уникальные id планов;
 - math-coding v7 и стартовые claims.
 
 Не реализовано:
@@ -86,6 +91,7 @@ mathc map
 mathc next
 mathc run
 sh scripts/check_handoff.sh
+sh scripts/check_web_wiring.sh
 ```
 
 Evidence `.math/` не коммитится. Спецификация — `spec.json`; её не правят
@@ -97,10 +103,11 @@ Evidence `.math/` не коммитится. Спецификация — `spec.
 nix develop -c dune exec --root backend ./sova_cli/sova.exe -- serve --port 8610
 ```
 
-Запуск фронтенда в разработке:
+UI живёт в том же origin — отдельный static-сервер не нужен. Каталог UI
+переопределяется через `SOVA_WEB_ROOT`; сборка vendor для `@sova/core`:
 
 ```sh
-npm --prefix frontend/apps/web run serve
+npm --prefix frontend run build
 ```
 
 ## Environment для Doska
@@ -117,7 +124,7 @@ export DOSKA_TOKEN="..."
 
 ## Как работать по math-coding
 
-Статус на 2026-12-05: `mathc run` — green по шести активным claims. uncovered
+Статус на 2026-12-05: `mathc run` — green по десяти активным claims. uncovered
 список сообщается вместе с green и остаётся advisory; он не превращается в
 скрытый долг.
 
@@ -129,6 +136,10 @@ export DOSKA_TOKEN="..."
 4. `frontend-reason-format`
 5. `live-doska-api-contract`
 6. `session-handoff-integrity`
+7. `planner-wip-and-statuses`
+8. `usage-window-attribution`
+9. `doska-iso-due-dates`
+10. `web-ui-same-origin-core`
 
 1. Изменил архитектуру или ADR — `mathc re-evaluate`.
 2. Новое правило — новый claim с verifier и control.

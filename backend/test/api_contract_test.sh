@@ -48,7 +48,7 @@ class Handler(BaseHTTPRequestHandler):
                 },
                 {
                     "id": "dsk-p0", "ref": "DSK-P0", "title": "P0 task",
-                    "status": "todo", "priority": "p0", "due_at": None
+                    "status": "todo", "priority": "p0", "due_at": "2026-12-06T12:00:00Z"
                 }
             ]
         }).encode()
@@ -127,6 +127,7 @@ with open(sys.argv[1]) as file:
 assert body["source"] == "doska"
 assert body["count"] == 2
 assert [item["ref"] for item in body["items"]] == ["DSK-P1", "DSK-P0"]
+assert body["items"][1]["due_at"] == 1796558400.0
 PY
 
 curl -fsS "http://127.0.0.1:$sova_port/api/v1/resources/ledger" > "$work/ledger.json"
@@ -184,6 +185,25 @@ assert body["mode"] == "advisory"
 assert [task["ref"] for task in body["selected_tasks"]] == ["DSK-P0", "DSK-P1"]
 assert body["deferred_tasks"] == []
 assert body["selected_tasks"][0]["reason_codes"][0] == "priority_p0"
+PY
+
+# WIP-лимит: политика человека обязана ограничивать advisory-план
+curl -fsS -H 'content-type: application/json' \
+  -d '{"max_active_tasks":1,"protected_tokens":10000,"default_token_p50":5000,"default_token_p80":12000}' \
+  "http://127.0.0.1:$sova_port/api/v1/resources/policy" > "$work/policy-wip.json"
+python3 - "$work/policy-wip.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert body["max_active_tasks"] == 1
+PY
+curl -fsS "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan-wip.json"
+python3 - "$work/plan-wip.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert [task["ref"] for task in body["selected_tasks"]] == ["DSK-P0"]
+assert [item["reason"] for item in body["deferred_tasks"]] == ["max_active_tasks_reached"]
 PY
 
 if [[ ! -f "$ledger" ]]; then

@@ -90,3 +90,21 @@ Doska server.
 - **OWNER:** Peter.
 - **Правило:** каждое существенное обязательство имеет verifier, falsifier и
   control; свежий прогон обязателен; uncovered сообщается вместе с green.
+
+## 2026-12-05 — same-origin UI и честные границы правил
+
+**Решение D-SOVA-009.** Веб-UI живёт в том же origin, что API: Dream раздаёт
+`frontend/apps/web`, а экран использует `@sova/core` через vendor-сборку.
+
+- **Владелец:** Peter (по запросу исправить findings анализа проекта).
+- **Почему:** относительные fetch'ы и отдельный static-сервер физически не
+  доходили до API, а дубль HTTP-слоя в `app.js` обходил проверяемый core.
+- **Синтез:** один origin без CORS-танцев; CORS остаётся только для отдельного
+  static-сервера с единым allowlist; проводка проверяется скриптом
+  `scripts/check_web_wiring.sh`.
+- **Сопутствующие правила:** `max_active_tasks` enforced (reason code
+  `max_active_tasks_reached`); планируемые статусы — Todo, Backlog,
+  In_progress, Needs_input; usage с `window_id` проверяет провайдера и время;
+  ISO-8601 `due_at` разбирается на границе; id плана уникален внутри процесса.
+- **Отклонено:** дефолтное ресурсное окно при пустом ledger (фальшивая
+  ёмкость); absolute API URL в UI (расходится с CORS и портами).

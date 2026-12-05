@@ -77,10 +77,15 @@
               o.dream
               o.alcotest
             ];
+            # Контрактный тест с fake Doska требует python3, curl и loopback —
+            # этого нет в build-sandbox Nix. Здесь гоняем все unit-тесты;
+            # полный runtest остаётся devshell-гейтом (nix develop -c dune runtest).
             checkPhase = ''
               runHook preCheck
               dune build @install
               dune exec test/domain_test.exe
+              dune exec test/ledger_test.exe
+              dune exec test/doska_client_test.exe
               runHook postCheck
             '';
             doCheck = true;
