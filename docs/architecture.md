@@ -124,15 +124,44 @@ Policy принадлежит человеку. В MVP хранится:
 | `POST /api/v1/plan` | synthetic advisory-план |
 | `GET /api/v1/doska/tasks` | живая проекция задач Doska |
 | `GET /api/v1/doska/plan` | план по живым задачам и ledger |
+| `GET /api/v1/system/diagnostics` | здоровье системы (без auth-guard) |
+| `GET /api/v1/resources/usage-report` | агрегат расхода: burn rate, прогноз, свежие события |
+| `GET /api/v1/plans?limit=N` | последние сохранённые PlanVersion |
 | `GET /api/v1/resources/ledger` | окна, usage events, policy |
 | `POST /api/v1/resources/windows` | добавить окно |
 | `POST /api/v1/resources/usage` | зафиксировать расход |
 | `POST /api/v1/resources/policy` | обновить policy |
 
+### System diagnostics
+
+`GET /api/v1/system/diagnostics` — единственный маршрут без auth-guard:
+сервер слушает только 127.0.0.1, а наблюдать за здоровьем нужно и тогда,
+когда вход через Doska сломан. Персональных данных нет, токен не
+возвращается. Живость Doska — HEAD-проба корня по кодам curl (0 — ответ, 6 —
+DNS, 7 — соединение, 28 — таймаут); содержимое не разбирается.
+
+### Usage report
+
+`GET /api/v1/resources/usage-report` — чистая агрегация фактов ledger в
+`sova_ledger.Report`: burn rate по прошедшему времени активного окна,
+прогноз исчерпания только при положительном расходе; будущее окно честно
+сообщает «данных нет». Свежие usage events — последние 20, новые первыми.
+
+### Plan history
+
+Каждый построенный `doska/plan` дописывается строкой JSONL в
+`~/.local/state/sova/plan-history.jsonl` (`SOVA_PLAN_HISTORY_PATH`).
+Хранилище append-only: переписывать прошлое запрещено; запись — best effort,
+отказ виден в журнале сервера. `GET /api/v1/plans?limit=N` возвращает
+последние версии первыми вместе со счётчиками `total`, `truncated`,
+`skipped` (повреждённые строки не блокируют чтение).
+
 Помимо API, Dream раздаёт веб-UI из `frontend/apps/web` в том же origin
 (корень `/`, статика `/app.js`, `/styles.css`, `/vendor/**`). Фронтенд ходит
 по относительным путям через `SovaClient` из `@sova/core`; HTTP-слой и
-форматирование reason codes в DOM не дублируются. Каталог UI ищется по
+форматирование reason codes в DOM не дублируются. Экран живёт по
+hash-роутингу `#now/#resources/#tasks/#system`; автообновление идёт с
+backoff (30 с → 120 с после трёх неудач) и паузой на скрытой вкладке. Каталог UI ищется по
 `SOVA_WEB_ROOT`, затем по обычным путям репозитория; Nix-пакет без фронтенда
 продолжает работать как чистый API. CORS нужен только отдельному static-серверу
 в разработке; разрешённые origin'ы (`localhost:8610`, `127.0.0.1:8610`) живут

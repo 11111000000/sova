@@ -64,6 +64,16 @@ if grep -q 'requestJson' "$work/app.js"; then
   exit 1
 fi
 
+# Живой цикл: backoff и пауза на скрытой вкладке обязательны
+grep -q 'REFRESH_MAX_MS' "$work/app.js"
+grep -q 'visibilitychange' "$work/app.js"
+grep -q 'REFRESH_BASE_MS' "$work/app.js"
+
+# Маршруты наблюдения присутствуют в разметке
+curl -fsS "http://127.0.0.1:$port/index.html" >"$work/index-page.html"
+grep -q 'data-route="now"' "$work/index-page.html"
+grep -q 'data-route="system"' "$work/index-page.html"
+
 # vendor-сборка @sova/core доступна браузеру
 curl -fsS "http://127.0.0.1:$port/vendor/index.js" >"$work/vendor.js"
 grep -q 'client.js' "$work/vendor.js"

@@ -25,3 +25,26 @@ export function formatEpochSeconds(value: number | null): string {
     timeStyle: "short",
   }).format(new Date(value * 1000));
 }
+
+export function formatTokens(value: number): string {
+  return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(value);
+}
+
+/** Часы в человекочитаемую длину: 1.5 → «1,5 ч», 0.4 → «24 мин». */
+export function formatHours(hours: number): string {
+  if (!Number.isFinite(hours) || hours < 0) return "—";
+  if (hours >= 1) {
+    const rounded = Math.round(hours * 10) / 10;
+    return `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(rounded)} ч`;
+  }
+  const minutes = Math.max(1, Math.round(hours * 60));
+  return `${minutes} мин`;
+}
+
+/** Прогноз «когда кончится окно»: null — данных нет, не выдумываем. */
+export function formatExhaustsAt(exhaustsAt: number | null): string {
+  if (exhaustsAt === null) return "данных нет";
+  const hoursLeft = (exhaustsAt - Date.now() / 1000) / 3600;
+  if (hoursLeft <= 0) return "исчерпано";
+  return `через ${formatHours(hoursLeft)}`;
+}

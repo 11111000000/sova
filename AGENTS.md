@@ -52,7 +52,7 @@ MVP 0 — advisory-only. Sova читает Doska и предлагает пла�
 
 Sova Planner даёт объяснимый advisory-план по внешним задачам с учётом токенных окон, политик и внимания человека
 
-10 claim(s).
+14 claim(s).
 
 ```sh
 mathc run

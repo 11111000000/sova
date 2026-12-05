@@ -1,6 +1,16 @@
-import type { PlanVersion, ResourceLedger, ResourcePolicy, ResourceWindow } from "./types.js";
+import type {
+  DoskaTask,
+  DoskaTasksResponse,
+  PlanHistoryList,
+  PlanVersion,
+  ResourceLedger,
+  ResourcePolicy,
+  ResourceWindow,
+  SystemDiagnostics,
+  UsageReport,
+} from "./types.js";
 
-export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string; status?: number };
 
 export interface SovaClientOptions {
   baseUrl: string;
@@ -32,8 +42,20 @@ export class SovaClient {
     });
   }
 
-  async doskaTasks(): Promise<Result<{ count: number; items: unknown[] }>> {
+  async doskaTasks(): Promise<Result<DoskaTasksResponse>> {
     return this.requestJson("/api/v1/doska/tasks");
+  }
+
+  async usageReport(): Promise<Result<UsageReport>> {
+    return this.requestJson("/api/v1/resources/usage-report");
+  }
+
+  async plans(limit = 50): Promise<Result<PlanHistoryList>> {
+    return this.requestJson(`/api/v1/plans?limit=${limit}`);
+  }
+
+  async diagnostics(): Promise<Result<SystemDiagnostics>> {
+    return this.requestJson("/api/v1/system/diagnostics");
   }
 
   async doskaPlan(): Promise<Result<PlanVersion>> {
@@ -74,7 +96,7 @@ export class SovaClient {
           typeof body === "object" && body !== null && "error" in body
             ? String((body as { error: unknown }).error)
             : `HTTP ${response.status}`;
-        return { ok: false, error: message };
+        return { ok: false, error: message, status: response.status };
       }
       return { ok: true, value: body as T };
     } catch (error) {

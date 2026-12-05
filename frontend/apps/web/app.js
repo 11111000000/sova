@@ -1,4 +1,12 @@
-import { SovaClient, formatEpochSeconds, formatReasons, reasonLabel } from "./vendor/index.js";
+import {
+  SovaClient,
+  formatEpochSeconds,
+  formatExhaustsAt,
+  formatHours,
+  formatReasons,
+  formatTokens,
+  reasonLabel,
+} from "./vendor/index.js";
 
 const TOKEN_KEY = "sova_doska_token";
 const DOSKA_ORIGIN =
@@ -6,28 +14,64 @@ const DOSKA_ORIGIN =
     ? "http://127.0.0.1:8500"
     : "https://doska.sibres.tech";
 
+// Наблюдение — цикл: загрузка → рендер → пауза. После трёх неудач подряд
+// замедляемся (backoff), успех возвращает базовый интервал; скрытая вкладка
+// не тратит ни токены, ни окна внимания.
+const ROUTES = ["now", "resources", "tasks", "system"];
+const REFRESH_BASE_MS = 30000;
+const REFRESH_MAX_MS = 120000;
+
 let client = new SovaClient({ baseUrl: window.location.origin, token: storedToken() });
+let refreshTimer = null;
+let consecutiveFailures = 0;
+let activeRoute = "now";
 
 const elements = {
   auth: document.querySelector("#auth"),
   authStatus: document.querySelector("#auth-status"),
   login: document.querySelector("#login"),
+  nav: document.querySelector("#main-nav"),
   refresh: document.querySelector("#refresh"),
-  status: document.querySelector("#status"),
-  error: document.querySelector("#error"),
+  planStatus: document.querySelector("#plan-status"),
+  planError: document.querySelector("#plan-error"),
   plan: document.querySelector("#plan"),
   explanation: document.querySelector("#explanation"),
   selectedCount: document.querySelector("#selected-count"),
   deferredCount: document.querySelector("#deferred-count"),
   selected: document.querySelector("#selected"),
   deferred: document.querySelector("#deferred"),
+  historyNote: document.querySelector("#history-note"),
+  historyList: document.querySelector("#history-list"),
+  historyDiff: document.querySelector("#history-diff"),
+  resourcesStatus: document.querySelector("#resources-status"),
+  resourcesError: document.querySelector("#resources-error"),
+  timeline: document.querySelector("#timeline"),
+  usageBody: document.querySelector("#usage-body"),
   windowForm: document.querySelector("#window-form"),
   provider: document.querySelector("#provider"),
   kind: document.querySelector("#kind"),
   starts: document.querySelector("#starts"),
   ends: document.querySelector("#ends"),
   capacity: document.querySelector("#capacity"),
-  windows: document.querySelector("#windows"),
+  tasksStatus: document.querySelector("#tasks-status"),
+  tasksError: document.querySelector("#tasks-error"),
+  tasksTruncated: document.querySelector("#tasks-truncated"),
+  statusCounters: document.querySelector("#status-counters"),
+  taskGroups: document.querySelector("#task-groups"),
+  systemStatus: document.querySelector("#system-status"),
+  systemError: document.querySelector("#system-error"),
+  diagnostics: document.querySelector("#diagnostics"),
+};
+
+const statusLabels = {
+  backlog: "бэклог",
+  todo: "к работе",
+  in_progress: "в работе",
+  blocked: "заблокировано",
+  needs_input: "ждёт ответа",
+  in_review: "на проверке",
+  done: "готово",
+  cancelled: "отменено",
 };
 
 const kindLabels = {
@@ -67,22 +111,29 @@ function showApp() {
   document.querySelectorAll("[data-app]").forEach((element) => { element.hidden = false; });
 }
 
-function logout() {
+function logout(message = "") {
   setToken("");
-  showAuth("Вход завершён.");
+  showAuth(message === "" ? "Вход завершён." : message);
 }
 
-function setStatus(message) {
-  elements.status.textContent = message;
+function setStatus(section, message) {
+  const node = document.querySelector(`#${section}-status`);
+  if (node !== null) node.textContent = message;
 }
 
-function showError(message) {
-  elements.error.textContent = message;
-  elements.error.hidden = !message;
+function showError(section, message) {
+  const node = document.querySelector(`#${section}-error`);
+  if (node !== null) {
+    node.textContent = message;
+    node.hidden = !message;
+  }
 }
 
-function unwrap(result) {
-  if (!result.ok) throw new Error(result.error);
+function unwrap(section, result) {
+  if (!result.ok) {
+    if (result.status === 401) logout("Токен Doska не принят. Войдите через Mattermost заново.");
+    throw new Error(result.error);
+  }
   return result.value;
 }
 
@@ -97,6 +148,15 @@ function item(parent, primary, secondary) {
   parent.append(li);
 }
 
+function badge(parent, text, tone) {
+  const span = document.createElement("span");
+  span.className = `badge ${tone}`;
+  span.textContent = text;
+  parent.append(span);
+}
+
+/* ---------- Сейчас: план и история ---------- */
+
 function renderPlan(plan) {
   elements.explanation.textContent = plan.explanation;
   elements.selectedCount.textContent = String(plan.selected_tasks.length);
@@ -109,7 +169,7 @@ function renderPlan(plan) {
     item(
       elements.selected,
       `${task.ref} — ${task.title}`,
-      `${task.priority.toUpperCase()} · p80 ${task.token_p80}${due} · ${reasons}`,
+      `${task.priority.toUpperCase()} · p80 ${formatTokens(task.token_p80)}${due} · ${reasons}`,
     );
   }
   for (const deferred of plan.deferred_tasks) {
@@ -118,65 +178,319 @@ function renderPlan(plan) {
   elements.plan.hidden = false;
 }
 
-function renderLedger(ledger) {
-  elements.windows.replaceChildren();
-  if (ledger.windows.length === 0) {
-    item(elements.windows, "Окон нет", "Добавьте 5-часовое или недельное окно.");
+function selectedRefs(plan) {
+  return new Set(plan.selected_tasks.map((task) => task.ref));
+}
+
+function renderHistory(history) {
+  elements.historyList.replaceChildren();
+  elements.historyDiff.replaceChildren();
+  const notes = [];
+  if (history.truncated) notes.push(`показаны последние ${history.count} из ${history.total}`);
+  if (history.skipped > 0) notes.push(`пропущено повреждённых строк: ${history.skipped}`);
+  elements.historyNote.textContent = notes.join(" · ");
+  elements.historyNote.hidden = notes.length === 0;
+
+  if (history.items.length === 0) {
+    item(elements.historyList, "История пуста", "Постройте план — версия сохранится автоматически.");
+    elements.historyDiff.hidden = true;
     return;
   }
-  for (const window of ledger.windows) {
-    const remaining = Number.isFinite(window.remaining_tokens)
-      ? window.remaining_tokens
-      : window.capacity_tokens - (window.used_tokens ?? 0);
+  for (const plan of history.items) {
     item(
-      elements.windows,
-      `${window.provider} · ${kindLabels[window.kind] ?? window.kind}`,
-      `остаток ${remaining} из ${window.capacity_tokens}`,
+      elements.historyList,
+      `План ${plan.id}`,
+      `${formatEpochSeconds(plan.created_at)} · выбрано ${plan.selected_tasks.length} · отложено ${plan.deferred_tasks.length}`,
     );
+  }
+  if (history.items.length >= 2) {
+    const [latest, previous] = history.items;
+    const latestRefs = selectedRefs(latest);
+    const previousRefs = selectedRefs(previous);
+    const added = [...latestRefs].filter((ref) => !previousRefs.has(ref));
+    const removed = [...previousRefs].filter((ref) => !latestRefs.has(ref));
+    const parts = [];
+    if (added.length > 0) parts.push(`появились: ${added.join(", ")}`);
+    if (removed.length > 0) parts.push(`исчезли: ${removed.join(", ")}`);
+    elements.historyDiff.textContent =
+      parts.length === 0 ? "Две последние версии совпадают по составу." : parts.join(" · ");
+    elements.historyDiff.hidden = false;
+  } else {
+    elements.historyDiff.hidden = true;
   }
 }
 
-async function refreshPlan() {
-  showError("");
-  setStatus("Sova читает Doska и строит план...");
+async function loadNow() {
+  setStatus("now", "Sova читает Doska и строит план...");
+  showError("now", "");
   try {
-    const plan = unwrap(await client.doskaPlan());
+    const plan = unwrap("now", await client.doskaPlan());
     renderPlan(plan);
     const blockedByWindows =
       plan.selected_tasks.length === 0 &&
       plan.deferred_tasks.every((deferred) => deferred.reason === "no_resource_window");
-    setStatus(blockedByWindows ? "План пуст: добавьте токенное окно ниже." : `План ${plan.id} построен.`);
+    setStatus("now", blockedByWindows ? "План пуст: добавьте токенное окно во вкладке «Ресурсы»." : `План ${plan.id} построен.`);
+    const history = unwrap("now", await client.plans(20));
+    renderHistory(history);
   } catch (error) {
-    setStatus("Не удалось построить план.");
-    showError(String(error));
+    setStatus("now", "Не удалось построить план.");
+    showError("now", String(error));
+    throw error;
   }
 }
 
-async function refreshLedger() {
-  try {
-    const ledger = unwrap(await client.ledger());
-    renderLedger(ledger);
-  } catch (error) {
-    if (String(error).includes("токен")) {
-      logout();
-      return;
+/* ---------- Ресурсы: окна и расход ---------- */
+
+function renderUsageReport(report) {
+  elements.timeline.replaceChildren();
+  elements.usageBody.replaceChildren();
+  if (report.windows.length === 0) {
+    item(elements.timeline, "Окон нет", "Добавьте 5-часовое или недельное окно ниже.");
+    return;
+  }
+  for (const window of report.windows) {
+    const row = document.createElement("div");
+    row.className = "timeline-row";
+    const label = document.createElement("div");
+    label.className = "timeline-label";
+    const title = document.createElement("strong");
+    title.textContent = `${window.provider} · ${kindLabels[window.kind] ?? window.kind}`;
+    const meta = document.createElement("div");
+    meta.className = "muted";
+    const burn =
+      window.burn_tokens_per_hour === null ? "расхода нет" : `${formatTokens(window.burn_tokens_per_hour)} токенов/ч`;
+    meta.textContent = `${formatEpochSeconds(window.starts_at)} — ${formatEpochSeconds(window.ends_at)} · ${burn}`;
+    label.append(title, meta);
+    const track = document.createElement("div");
+    track.className = "timeline-track";
+    const fill = document.createElement("div");
+    fill.className = "timeline-fill";
+    const share = window.capacity_tokens > 0 ? (window.used_tokens / window.capacity_tokens) * 100 : 0;
+    fill.style.width = `${Math.min(100, Math.max(0, share))}%`;
+    if (share >= 80) fill.classList.add("warn");
+    track.append(fill);
+    const summary = document.createElement("div");
+    summary.className = "muted";
+    summary.textContent =
+      `использовано ${formatTokens(window.used_tokens)} из ${formatTokens(window.capacity_tokens)}` +
+      ` · исчерпание: ${formatExhaustsAt(window.exhausts_at)}`;
+    row.append(label, track, summary);
+    elements.timeline.append(row);
+  }
+  for (const event of report.recent_events) {
+    const tr = document.createElement("tr");
+    const cells = [
+      formatEpochSeconds(event.started_at),
+      `${event.source}/${event.external_id}`,
+      event.provider,
+      `${formatTokens(event.total_tokens)} (вход ${formatTokens(event.input_tokens)} + выход ${formatTokens(event.output_tokens)})`,
+    ];
+    for (const text of cells) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      tr.append(td);
     }
-    showError(String(error));
+    elements.usageBody.append(tr);
   }
 }
 
-function localTimeToSeconds(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) throw new Error("Некорректное время окна");
-  return Math.round(date.getTime() / 1000);
+async function loadResources() {
+  setStatus("resources", "Читаю окна и расход...");
+  showError("resources", "");
+  try {
+    const report = unwrap("resources", await client.usageReport());
+    renderUsageReport(report);
+    setStatus("resources", `Обновлено в ${formatEpochSeconds(report.generated_at)}.`);
+  } catch (error) {
+    setStatus("resources", "Не удалось загрузить ресурсы.");
+    showError("resources", String(error));
+    throw error;
+  }
 }
 
-elements.refresh.addEventListener("click", () => void refreshPlan());
+/* ---------- Задачи: все статусы Doska ---------- */
+
+function renderTasks(tasks) {
+  elements.statusCounters.replaceChildren();
+  elements.taskGroups.replaceChildren();
+  const truncated = tasks.count > tasks.items.length;
+  elements.tasksTruncated.textContent =
+    truncated ? `Показаны первые ${tasks.items.length} из ${tasks.count}: Doska отдаёт не более 100.` : "";
+  elements.tasksTruncated.hidden = !truncated;
+  for (const status of Object.keys(statusLabels)) {
+    const counter = document.createElement("div");
+    const value = document.createElement("span");
+    value.textContent = String(tasks.counts[status] ?? 0);
+    if ((tasks.counts[status] ?? 0) === 0) value.classList.add("muted");
+    const small = document.createElement("small");
+    small.textContent = statusLabels[status];
+    counter.append(value, small);
+    elements.statusCounters.append(counter);
+  }
+  const byStatus = new Map();
+  for (const task of tasks.items) {
+    if (!byStatus.has(task.status)) byStatus.set(task.status, []);
+    byStatus.get(task.status).push(task);
+  }
+  for (const [status, label] of Object.entries(statusLabels)) {
+    const group = byStatus.get(status);
+    if (group === undefined || group.length === 0) continue;
+    const heading = document.createElement("h3");
+    heading.textContent = label;
+    const list = document.createElement("ul");
+    for (const task of group) {
+      const due = task.due_at === null ? "" : ` · до ${formatEpochSeconds(task.due_at)}`;
+      item(list, `${task.ref} — ${task.title}`, `${task.priority.toUpperCase()}${due}`);
+    }
+    elements.taskGroups.append(heading, list);
+  }
+  if (elements.taskGroups.childElementCount === 0) {
+    item(elements.taskGroups, "Задач нет", "Doska вернула пустой список.");
+  }
+}
+
+async function loadTasks() {
+  setStatus("tasks", "Читаю задачи Doska...");
+  showError("tasks", "");
+  try {
+    const tasks = unwrap("tasks", await client.doskaTasks());
+    renderTasks(tasks);
+    setStatus("tasks", `Обновлено в ${formatEpochSeconds(Date.now() / 1000)}.`);
+  } catch (error) {
+    setStatus("tasks", "Не удалось загрузить задачи.");
+    showError("tasks", String(error));
+    throw error;
+  }
+}
+
+/* ---------- Система: диагностика ---------- */
+
+function diagnosticRow(parent, name, value, tone) {
+  const term = document.createElement("dt");
+  term.textContent = name;
+  const detail = document.createElement("dd");
+  if (tone !== undefined) {
+    badge(detail, tone === "good" ? "ок" : "проблема", tone);
+    const text = document.createElement("span");
+    text.className = "muted";
+    text.textContent = ` ${value}`;
+    detail.append(text);
+  } else {
+    detail.textContent = value;
+  }
+  parent.append(term, detail);
+}
+
+function renderDiagnostics(diagnostics) {
+  elements.diagnostics.replaceChildren();
+  diagnosticRow(elements.diagnostics, "Сервис", `${diagnostics.service} ${diagnostics.version} · ${diagnostics.mode}`);
+  diagnosticRow(
+    elements.diagnostics,
+    "Аптайм",
+    formatHours(diagnostics.uptime_seconds / 3600),
+  );
+  diagnosticRow(
+    elements.diagnostics,
+    "Doska",
+    `${diagnostics.doska.base_url} · ${diagnostics.doska.detail}`,
+    diagnostics.doska.reachable ? "good" : "bad",
+  );
+  diagnosticRow(
+    elements.diagnostics,
+    "Ledger",
+    diagnostics.ledger.exists
+      ? `${diagnostics.ledger.path} · окон ${diagnostics.ledger.windows} · событий ${diagnostics.ledger.usage_events}`
+      : `${diagnostics.ledger.path} · файла нет${diagnostics.ledger.error === null ? "" : `: ${diagnostics.ledger.error}`}`,
+    diagnostics.ledger.exists ? "good" : "bad",
+  );
+}
+
+async function loadSystem() {
+  setStatus("system", "Собираю диагностику...");
+  showError("system", "");
+  try {
+    const diagnostics = unwrap("system", await client.diagnostics());
+    renderDiagnostics(diagnostics);
+    setStatus("system", `Обновлено в ${formatEpochSeconds(diagnostics.now)}.`);
+  } catch (error) {
+    setStatus("system", "Не удалось собрать диагностику.");
+    showError("system", String(error));
+    throw error;
+  }
+}
+
+/* ---------- Маршруты и живой цикл ---------- */
+
+const loaders = {
+  now: loadNow,
+  resources: loadResources,
+  tasks: loadTasks,
+  system: loadSystem,
+};
+
+function routeFromHash() {
+  const route = (window.location.hash ?? "").replace(/^#/, "");
+  return ROUTES.includes(route) ? route : "now";
+}
+
+function showRoute(route) {
+  activeRoute = route;
+  for (const link of elements.nav.querySelectorAll("[data-route]")) {
+    if (link.dataset.route === route) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  document.querySelectorAll("[data-route]").forEach((section) => {
+    if (section.matches("section")) section.hidden = section.dataset.route !== route;
+  });
+  void refreshTick();
+}
+
+function scheduleRefresh() {
+  if (refreshTimer !== null) clearTimeout(refreshTimer);
+  const delay = consecutiveFailures >= 3 ? REFRESH_MAX_MS : REFRESH_BASE_MS;
+  refreshTimer = setTimeout(() => {
+    void refreshTick();
+  }, delay);
+}
+
+async function refreshTick() {
+  if (document.hidden) {
+    scheduleRefresh();
+    return;
+  }
+  try {
+    await loaders[activeRoute]();
+    consecutiveFailures = 0;
+  } catch {
+    consecutiveFailures += 1;
+  }
+  scheduleRefresh();
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    if (refreshTimer !== null) clearTimeout(refreshTimer);
+    void refreshTick();
+  }
+});
+
+window.addEventListener("hashchange", () => showRoute(routeFromHash()));
+
+/* ---------- События ---------- */
+
+elements.refresh.addEventListener("click", () => {
+  if (refreshTimer !== null) clearTimeout(refreshTimer);
+  void refreshTick();
+});
+
+elements.nav.addEventListener("click", () => {
+  // Переход по hash обрабатывает hashchange; клик не отменяем.
+});
 
 elements.windowForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  showError("");
-  setStatus("Сохраняю окно...");
+  setStatus("resources", "Сохраняю окно...");
+  showError("resources", "");
   try {
     const window = {
       id: `w_${Date.now()}`,
@@ -186,12 +500,13 @@ elements.windowForm.addEventListener("submit", async (event) => {
       ends_at: localTimeToSeconds(elements.ends.value),
       capacity_tokens: Number(elements.capacity.value),
     };
-    unwrap(await client.addWindow(window));
-    setStatus("Окно сохранено.");
-    await refreshLedger();
+    unwrap("resources", await client.addWindow(window));
+    setStatus("resources", "Окно сохранено.");
+    if (refreshTimer !== null) clearTimeout(refreshTimer);
+    await refreshTick();
   } catch (error) {
-    setStatus("Окно не сохранено.");
-    showError(String(error));
+    setStatus("resources", "Окно не сохранено.");
+    showError("resources", String(error));
   }
 });
 
@@ -200,12 +515,20 @@ elements.login.addEventListener("click", () => {
   window.location.href = `${DOSKA_ORIGIN}/auth/mattermost?return_to=${returnTo}`;
 });
 
+function localTimeToSeconds(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) throw new Error("Некорректное время окна");
+  return Math.round(date.getTime() / 1000);
+}
+
+/* ---------- Запуск ---------- */
+
 const incomingToken = tokenFromFragment();
 clearTokenFragment();
 if (incomingToken !== "") setToken(incomingToken);
-if (storedToken() === "") showAuth();
-else {
+if (storedToken() === "") {
+  showAuth();
+} else {
   showApp();
-  setStatus("Подключаюсь к Resource Ledger...");
-  void refreshLedger();
+  showRoute(routeFromHash());
 }

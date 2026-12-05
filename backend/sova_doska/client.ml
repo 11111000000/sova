@@ -257,3 +257,34 @@ let list_tasks ~base_url ~token =
         (match outcome with
          | Ok body -> parse_tasks body
          | Error error -> Error error))
+
+(* Живость Doska — это «сервер отвечает», а не «токен принят»: диагностика
+   должна работать именно тогда, когда вход сломан. HEAD-запрос к корню
+   разбираем по кодам curl: 0 — ответ есть, 6 — DNS, 7 — соединение,
+   28 — таймаут. Содержимое ответа нас не интересует. *)
+type probe = { reachable : bool; detail : string }
+
+let probe ~base_url =
+  let timeout = 5.0 in
+  let url = base_url_of base_url in
+  let argv =
+    [|
+      "curl"; "--silent"; "--show-error"; "--head"; "--max-time";
+      Printf.sprintf "%d" (int_of_float (Float.max timeout 1.0)); "--url"; url;
+    |]
+  in
+  let env =
+    [| "PATH=" ^ (match Sys.getenv_opt "PATH" with Some path -> path | None -> "/usr/bin:/bin") |]
+  in
+  let process = Lwt_process.open_process_none ~timeout ~env ("curl", argv) in
+  let ( let* ) = Lwt.bind in
+  let* status = process#status in
+  Lwt.return
+    (match status with
+    | WEXITED 0 -> { reachable = true; detail = "ответ получен" }
+    | WEXITED 6 -> { reachable = false; detail = "адрес не резолвится" }
+    | WEXITED 7 -> { reachable = false; detail = "соединение не установлено" }
+    | WEXITED 28 -> { reachable = false; detail = "таймаут" }
+    | WEXITED code -> { reachable = false; detail = Printf.sprintf "curl exit %d" code }
+    | WSIGNALED signal -> { reachable = false; detail = Printf.sprintf "curl signal %d" signal }
+    | WSTOPPED signal -> { reachable = false; detail = Printf.sprintf "curl stopped by signal %d" signal })
