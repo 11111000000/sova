@@ -65,8 +65,8 @@ let routes =
     Dream.get "/healthz" healthz;
     Dream.get "/api/v1/version" version;
     Dream.post "/api/v1/plan" (Auth.require_doska_user plan);
-    Dream.get "/api/v1/doska/tasks" Doska.tasks;
-    Dream.get "/api/v1/doska/plan" Doska.plan;
+    Dream.get "/api/v1/doska/tasks" (Auth.require_doska_user Doska.tasks);
+    Dream.get "/api/v1/doska/plan" (Auth.require_doska_user Doska.plan);
     Dream.options "/api/v1/doska/tasks" Cors.preflight;
     Dream.options "/api/v1/doska/plan" Cors.preflight;
     Dream.options "/api/v1/resources/ledger" Cors.preflight;
