@@ -188,12 +188,12 @@
         "kind": "madr",
         "path": "docs/handoff.md",
         "section": null,
-        "digest": "89dd63bf6351618d76ba1112a3ac19a247d61bcc831d2a36c24e680412c33844",
+        "digest": "2fc581cb7cabf780e09b83bf00fe91b4b037099c16805869f7077e1c730e7562",
         "review": {
           "by": "Peter",
-          "reason": "handoff обновлён под same-origin UI и новые claims",
-          "at": 1796470927,
-          "previous_digest": "6f7bd1285b7953b4adc3e23170ac72d398050f462a8c71016cc7fda9556d6179"
+          "reason": "handoff дополнен панелью наблюдения: диагностика, usage report, история планов, живой каркас UI",
+          "at": 1796478533,
+          "previous_digest": "89dd63bf6351618d76ba1112a3ac19a247d61bcc831d2a36c24e680412c33844"
         }
       },
       "owner": "Peter",
