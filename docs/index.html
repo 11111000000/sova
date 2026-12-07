@@ -94,6 +94,9 @@
   .block-title { margin: 46px 0 14px; font-size: 21px; }
   .diagram-scroll { overflow-x: auto; border: 1px solid var(--card-edge); border-radius: 14px; background: var(--bg-soft); }
   .diagram-scroll svg { display: block; min-width: 980px; width: 100%; height: auto; }
+  .diagram-block { overflow-x: auto; border: 1px solid var(--card-edge); border-radius: 14px; background: var(--bg-soft); padding: 18px; margin-top: 18px; }
+  .diagram-block .mermaid { display: flex; justify-content: center; }
+  .diagram-block svg { max-width: 100%; height: auto; }
   .ctx p { margin: 0; color: var(--muted); font-size: 14px; }
   .ctx .yes { display: block; color: var(--fg); }
   .ctx .no { display: block; margin-top: 4px; }
@@ -307,6 +310,21 @@
       <div class="card mode"><h3>Autonomous <span class="pill later">потом</span></h3><p>Запуск агентов по явной политике и capability-правам.</p></div>
     </div>
     <p class="fine">Каждый шаг вверх — отдельное решение владельца, а не «апгрейд по умолчанию».</p>
+    <div class="diagram-block">
+      <pre class="mermaid">
+stateDiagram-v2
+  direction LR
+  [*] --> Advisory
+  Advisory : сейчас · MVP 0
+  Advisory : предложить и объяснить
+  Advisory --> SemiAuto : явное решение владельца
+  SemiAuto : guardrails · checkpoint
+  SemiAuto --> Autonomous : capability-права
+  Autonomous : запуск по политике
+  Autonomous --> Advisory : стоп-условие или откат
+  Advisory --> [*]
+</pre>
+    </div>
   </div>
 </section>
 
@@ -325,6 +343,35 @@
     <div class="card" style="margin-top: 24px;">
       <h3><span class="dot amber"></span>Двухвалютная модель</h3>
       <p>Токены и часы агента — разные измерения. Они живут в модели рядом, но не сводятся в один скаляр: фиксированный курс — путь к фальшивой точности. Обменный курс — наблюдаемая величина из usage facts, а не константа.</p>
+    </div>
+
+    <h3 class="block-title">Путь одного плана</h3>
+    <p class="sub">От клика человека до append-only записи в истории — с честными границами и деградацией на каждом шаге.</p>
+    <div class="diagram-block">
+      <pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor H as Человек
+  participant UI as Веб-UI
+  participant API as Dream API
+  participant D as Doska
+  participant L as Resource Ledger
+  participant P as Planner
+  participant Hist as История планов
+  H->>UI: открыть «Сейчас»
+  UI->>API: GET /api/v1/doska/plan
+  API->>D: GET tasks/mine (limit 100)
+  D-->>API: задачи · truncated?
+  API->>L: окна · policy · usage facts
+  L-->>API: факты расхода
+  API->>P: проекция + окна + факты + degraded
+  P->>P: score · WIP · резерв · Σ p80
+  P-->>API: PlanVersion
+  API->>Hist: append-only запись
+  API-->>UI: план · границы · reason codes
+  UI-->>H: что делать сейчас
+  Note over D,API: усечение источника → degraded: tasks_truncated
+</pre>
     </div>
   </div>
 </section>
@@ -414,6 +461,83 @@
       <div class="card"><h3><span class="dot green"></span>Часы агента</h3><p>agent_hours_p50, agent_hours_p80. Другая валюта. Не сводится в один скаляр.</p></div>
       <div class="card"><h3><span class="dot blue"></span>Курс — наблюдаемый</h3><p>Вычисляется из usage facts по провайдеру и классу задач. Не константа. До данных — две валюты порознь.</p></div>
     </div>
+
+    <h3 class="block-title">ER-схема целевой модели</h3>
+    <p class="sub">Двенадцать сущностей ADR 0005: пять слоёв, факты append-only, окна внимания и capability-будущее.</p>
+    <div class="diagram-block">
+      <pre class="mermaid">
+erDiagram
+  PRINCIPAL ||--o{ ATTENTION_WINDOW : "владеет окнами"
+  PRINCIPAL ||--o{ AUDIT_RECORD : "принимает решения"
+  TASK_PROJECTION ||--|| TASK_ESTIMATE : "оценивается"
+  RESOURCE_WINDOW ||--o{ USAGE_FACT : "накапливает факты"
+  USAGE_FACT }o--|| PRINCIPAL : "кто потратил"
+  PLAN_RUN }o--|| POLICY_SET : "по версии политики"
+  PLAN_RUN ||--o{ FORECAST : "прогнозирует"
+  FORECAST }o--|| USAGE_FACT : "сверяется с фактом"
+  QUESTION }o--|| ATTENTION_WINDOW : "доставляется в окно"
+  AGENT_RUN }o--|| PLAN_RUN : "исполняет потом"
+  PLAN_RUN ||--o{ QUESTION : "порождает вопросы"
+  TASK_PROJECTION {
+    string source PK
+    string external_id PK
+    float observed_at
+    string status
+    string priority
+    float due_at
+  }
+  TASK_ESTIMATE {
+    float token_p50
+    float token_p80
+    float agent_hours_p80
+    string provenance
+  }
+  ATTENTION_WINDOW {
+    string kind
+    float starts_at
+    float ends_at
+  }
+  RESOURCE_WINDOW {
+    string id PK
+    string provider
+    string kind
+    float capacity_tokens
+  }
+  USAGE_FACT {
+    string id PK
+    float tokens
+    float started_at
+    float ended_at
+  }
+  POLICY_SET {
+    int version PK
+    int max_active_tasks
+    float protected_tokens
+  }
+  PLAN_RUN {
+    string id PK
+    float tokens_bound
+    float agent_hours_bound
+    string bound_kind
+    string degraded
+  }
+  FORECAST {
+    float predicted_p80
+    float resolved_at
+  }
+  QUESTION {
+    string status
+  }
+  AGENT_RUN {
+    string capability
+    float budget_claim
+  }
+  AUDIT_RECORD {
+    string action
+    string reason
+  }
+</pre>
+    </div>
   </div>
 </section>
 
@@ -467,5 +591,26 @@
   </div>
 </footer>
 
+<!-- Mermaid — единственная внешняя зависимость лендинга; добавлена по явному
+     разрешению владельца «можно любые библиотеки». Схемы живут в тексте,
+     рендер на клиенте; без сети страница остаётся читаемой, диаграммы — нет. -->
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: "dark",
+    themeVariables: {
+      background: "#1c212b",
+      primaryColor: "#222835",
+      primaryTextColor: "#e9ecf1",
+      primaryBorderColor: "#3a4252",
+      lineColor: "#9aa3b2",
+      secondaryColor: "#242b39",
+      tertiaryColor: "#1c212b",
+      fontFamily: "system-ui, 'Segoe UI', Roboto, sans-serif",
+      fontSize: "14px",
+    },
+  });
+</script>
 </body>
 </html>
