@@ -91,6 +91,17 @@
   .plain b { color: var(--fg); }
   .stack { display: flex; flex-wrap: wrap; gap: 10px; }
   .stack span { padding: 7px 14px; border-radius: 8px; background: var(--bg-soft); border: 1px solid var(--card-edge); color: var(--fg); font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .block-title { margin: 46px 0 14px; font-size: 21px; }
+  .diagram-scroll { overflow-x: auto; border: 1px solid var(--card-edge); border-radius: 14px; background: var(--bg-soft); }
+  .diagram-scroll svg { display: block; min-width: 980px; width: 100%; height: auto; }
+  .ctx p { margin: 0; color: var(--muted); font-size: 14px; }
+  .ctx .yes { display: block; color: var(--fg); }
+  .ctx .no { display: block; margin-top: 4px; }
+  .mode h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .4px; }
+  .pill.now { background: var(--amber-soft); color: var(--amber); }
+  .pill.later { background: #262d3a; color: var(--muted); }
+  .fine { margin: 14px 0 0; color: var(--muted); font-size: 13.5px; }
   footer { padding: 40px 0 56px; border-top: 1px solid var(--card-edge); color: var(--muted); font-size: 14px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
   @media (max-width: 620px) {
@@ -115,6 +126,7 @@
     <div class="brand">Sova<small>планировщик ритма работы с AI</small></div>
     <nav>
       <a href="#rhythms">Ритмы</a>
+      <a href="#architecture">Архитектура</a>
       <a href="#how">Как работает</a>
       <a href="#philosophy">Философия</a>
       <a href="https://github.com/11111000000/sova">GitHub</a>
@@ -157,6 +169,145 @@
   </div>
 </section>
 
+<section id="architecture">
+  <div class="wrap">
+    <h2>Архитектура и dataflow</h2>
+    <p class="sub">Один взгляд: откуда приходят задачи, где лежат ресурсы, кто принимает решения и что выходит наружу.</p>
+    <div class="diagram-scroll">
+      <svg viewBox="0 0 1180 620" role="img" aria-label="Dataflow Sova: внешний трекер, Resource Ledger и человек сходятся в Planner, который строит advisory-план и отдаёт его через API в веб-интерфейс" font-family="system-ui, 'Segoe UI', Roboto, sans-serif">
+        <defs>
+          <marker id="ar-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa3b2"/></marker>
+          <marker id="ar-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8fb8de"/></marker>
+          <marker id="ar-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e8b169"/></marker>
+          <marker id="ar-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8fc98f"/></marker>
+        </defs>
+
+        <rect x="0" y="0" width="1180" height="620" rx="14" fill="#1c212b"/>
+
+        <!-- дуга: приёмка остаётся во внешнем трекере -->
+        <path d="M1016 116 C1016 26 148 26 148 60" fill="none" stroke="#8fc98f" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ar-green)" opacity="0.9"/>
+        <text x="582" y="16" text-anchor="middle" font-size="11" fill="#8fc98f">приёмка и статусы остаются во внешнем трекере</text>
+
+        <!-- внешние источники -->
+        <rect x="16" y="64" width="232" height="190" rx="14" fill="#171c25" stroke="#2e3542"/>
+        <text x="28" y="88" font-size="11" letter-spacing="2" fill="#9aa3b2">ВНЕШНИЕ ИСТОЧНИКИ</text>
+        <rect x="32" y="104" width="200" height="58" rx="10" fill="#222835" stroke="#3a5674"/>
+        <text x="44" y="128" font-size="14.5" font-weight="700" fill="#e9ecf1">Doska</text>
+        <text x="44" y="148" font-size="11" fill="#9aa3b2">GET /api/v1/tasks/mine</text>
+        <rect x="32" y="176" width="200" height="58" rx="10" fill="none" stroke="#2e3542" stroke-dasharray="5 5"/>
+        <text x="44" y="200" font-size="13" fill="#9aa3b2">Jira · Linear · GitHub</text>
+        <text x="44" y="220" font-size="11" fill="#79818f">следующие TaskSource</text>
+
+        <!-- граница Sova -->
+        <rect x="292" y="40" width="580" height="544" rx="16" fill="#191e27" stroke="#2e3542" stroke-width="1.5"/>
+        <text x="306" y="66" font-size="11" letter-spacing="2" fill="#e8b169">SOVA · ADVISORY-ONLY</text>
+
+        <!-- левая колонка: путь задач и ресурсы -->
+        <rect x="312" y="88" width="250" height="68" rx="10" fill="#222835" stroke="#3a5674"/>
+        <text x="326" y="112" font-size="14" font-weight="700" fill="#e9ecf1">TaskSource</text>
+        <text x="326" y="132" font-size="11" fill="#9aa3b2">sova_doska · нормализация на границе</text>
+
+        <rect x="312" y="190" width="250" height="68" rx="10" fill="#222835" stroke="#3a5674"/>
+        <text x="326" y="214" font-size="14" font-weight="700" fill="#e9ecf1">TaskProjection</text>
+        <text x="326" y="234" font-size="11" fill="#9aa3b2">приоритет · статус · срок · p50/p80</text>
+
+        <rect x="312" y="330" width="250" height="92" rx="10" fill="#222835" stroke="#6b5a3a"/>
+        <text x="326" y="354" font-size="14" font-weight="700" fill="#e9ecf1">Resource Ledger</text>
+        <text x="326" y="374" font-size="11" fill="#9aa3b2">sova_ledger · окна 5ч / неделя / manual</text>
+        <text x="326" y="394" font-size="11" fill="#9aa3b2">usage events · policy · резерв P0/P1</text>
+
+        <!-- правая колонка: домен и API -->
+        <rect x="620" y="104" width="244" height="282" rx="14" fill="none" stroke="#3a4252" stroke-dasharray="5 5"/>
+        <text x="628" y="98" font-size="10.5" fill="#79818f">чистый домен: без HTTP, JSON и БД</text>
+
+        <rect x="632" y="120" width="220" height="124" rx="12" fill="#242b39" stroke="#e8b169" stroke-width="1.6"/>
+        <text x="648" y="146" font-size="15" font-weight="700" fill="#e9ecf1">Planner</text>
+        <text x="648" y="166" font-size="11.5" fill="#e8b169">sova_domain</text>
+        <text x="648" y="188" font-size="11.5" fill="#9aa3b2">score: приоритет · сроки</text>
+        <text x="648" y="206" font-size="11.5" fill="#9aa3b2">резерв P0/P1 · WIP-лимит</text>
+        <text x="648" y="224" font-size="11.5" fill="#9aa3b2">reason codes</text>
+
+        <rect x="632" y="292" width="220" height="78" rx="10" fill="#222835" stroke="#b08248"/>
+        <text x="648" y="316" font-size="14" font-weight="700" fill="#e9ecf1">PlanVersion</text>
+        <text x="648" y="336" font-size="11" fill="#9aa3b2">selected · deferred · причина</text>
+        <text x="648" y="356" font-size="11" fill="#9aa3b2">id · explanation</text>
+
+        <rect x="632" y="412" width="220" height="62" rx="10" fill="#222835" stroke="#2e3542"/>
+        <text x="648" y="436" font-size="14" font-weight="700" fill="#e9ecf1">Dream API</text>
+        <text x="648" y="456" font-size="11" fill="#9aa3b2">/api/v1 · static apps/web</text>
+
+        <rect x="632" y="506" width="220" height="62" rx="10" fill="none" stroke="#2e3542" stroke-dasharray="5 5"/>
+        <text x="648" y="530" font-size="13" fill="#9aa3b2">Execution Bridge</text>
+        <text x="648" y="550" font-size="11" fill="#79818f">потом: агенты · capability-права</text>
+
+        <!-- человек и UI -->
+        <rect x="916" y="120" width="200" height="110" rx="12" fill="#222835" stroke="#8fc98f" stroke-width="1.4" stroke-opacity="0.75"/>
+        <text x="932" y="148" font-size="15" font-weight="700" fill="#e9ecf1">Человек</text>
+        <text x="932" y="170" font-size="11.5" fill="#9aa3b2">policy · окна внимания</text>
+        <text x="932" y="190" font-size="11.5" fill="#9aa3b2">приёмка результата</text>
+
+        <rect x="916" y="290" width="200" height="78" rx="10" fill="#222835" stroke="#2e3542"/>
+        <text x="932" y="314" font-size="14" font-weight="700" fill="#e9ecf1">Веб-UI</text>
+        <text x="932" y="334" font-size="11" fill="#9aa3b2">apps/web · @sova/core</text>
+        <text x="932" y="354" font-size="11" fill="#9aa3b2">один origin с API</text>
+
+        <rect x="916" y="420" width="200" height="78" rx="10" fill="none" stroke="#2e3542" stroke-dasharray="5 5"/>
+        <text x="932" y="444" font-size="13" fill="#9aa3b2">Attention Broker</text>
+        <text x="932" y="464" font-size="11" fill="#79818f">потом: вопросы пакетом</text>
+        <text x="932" y="484" font-size="11" fill="#79818f">в opt-in окна</text>
+
+        <!-- стрелки: путь задач -->
+        <path d="M232 133 L312 122" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
+        <text x="244" y="114" font-size="10.5" fill="#8fb8de">задачи</text>
+        <path d="M437 156 L437 190" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
+        <text x="449" y="177" font-size="10.5" fill="#8fb8de">проекция</text>
+        <path d="M562 224 L632 204" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
+
+        <!-- стрелки: ресурсы и план -->
+        <path d="M562 372 L632 240" fill="none" stroke="#e8b169" stroke-width="1.6" marker-end="url(#ar-amber)"/>
+        <text x="566" y="326" font-size="10.5" fill="#e8b169">окна · policy</text>
+        <path d="M742 244 L742 292" fill="none" stroke="#e8b169" stroke-width="1.6" marker-end="url(#ar-amber)"/>
+        <text x="754" y="272" font-size="10.5" fill="#e8b169">advisory-план</text>
+        <path d="M742 370 L742 412" fill="none" stroke="#9aa3b2" stroke-width="1.6" marker-end="url(#ar-muted)"/>
+        <text x="754" y="392" font-size="10.5" fill="#9aa3b2">JSON</text>
+
+        <!-- стрелки: API и UI -->
+        <path d="M852 434 L916 346" fill="none" stroke="#9aa3b2" stroke-width="1.6" marker-end="url(#ar-muted)"/>
+        <text x="856" y="402" font-size="10.5" fill="#9aa3b2">план · ledger</text>
+        <path d="M916 374 L852 452" fill="none" stroke="#9aa3b2" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#ar-muted)"/>
+        <text x="856" y="476" font-size="10.5" fill="#9aa3b2">окна · policy</text>
+        <path d="M1016 290 L1016 230" fill="none" stroke="#8fc98f" stroke-width="1.6" marker-end="url(#ar-green)"/>
+        <text x="1028" y="264" font-size="10.5" fill="#8fc98f">показывает план</text>
+
+        <!-- внимание: будущий пакетный поток -->
+        <path d="M1116 459 C1140 459 1140 175 1116 175" fill="none" stroke="#8fc98f" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#ar-green)" opacity="0.8"/>
+        <text x="1152" y="330" transform="rotate(-90 1152 330)" text-anchor="middle" font-size="10" fill="#8fc98f">вопросы пакетом</text>
+      </svg>
+    </div>
+
+    <h3 class="block-title">Границы контекстов</h3>
+    <p class="sub">Модульная коробка: у каждого контекста своя зона ответственности и явное «не делает».</p>
+    <div class="grid">
+      <div class="card ctx"><h3>TaskSource</h3><p><span class="yes">Читает и нормализует внешний трекер.</span><span class="no">Не меняет его.</span></p></div>
+      <div class="card ctx"><h3>TaskProjection</h3><p><span class="yes">Держит проекцию для планирования.</span><span class="no">Не владеет истиной о задаче.</span></p></div>
+      <div class="card ctx"><h3>Policy Engine</h3><p><span class="yes">Приоритеты, резервы, WIP, эскалации.</span><span class="no">Не меняет политику без человека.</span></p></div>
+      <div class="card ctx"><h3>Resource Ledger</h3><p><span class="yes">Токенные окна, расход и прогнозы.</span><span class="no">Без фальшивой точности.</span></p></div>
+      <div class="card ctx"><h3>Planner</h3><p><span class="yes">Advisory-план, reason codes, stop conditions.</span><span class="no">Без автозапуска.</span></p></div>
+      <div class="card ctx"><h3>Attention Broker</h3><p><span class="yes">Очередь вопросов человеку.</span><span class="no">Не уведомляет вне выбранных окон.</span></p></div>
+      <div class="card ctx"><h3>Execution Bridge</h3><p><span class="yes">Запуск, checkpoint и отмена агентов.</span><span class="no">Не присваивает человеческую приёмку.</span></p></div>
+      <div class="card ctx"><h3>Feedback Loop</h3><p><span class="yes">Прогноз против факта, калибровка.</span><span class="no">Не переписывает факты внешних систем.</span></p></div>
+    </div>
+
+    <h3 class="block-title">Режимы: автономия только по лестнице</h3>
+    <div class="grid">
+      <div class="card mode"><h3>Advisory <span class="pill now">сейчас</span></h3><p>Предлагает и объясняет план. Автозапуск выключен.</p></div>
+      <div class="card mode"><h3>Semi-auto <span class="pill later">потом</span></h3><p>Разрешённые действия внутри guardrails, с checkpoint.</p></div>
+      <div class="card mode"><h3>Autonomous <span class="pill later">потом</span></h3><p>Запуск агентов по явной политике и capability-правам.</p></div>
+    </div>
+    <p class="fine">Каждый шаг вверх — отдельное решение владельца, а не «апгрейд по умолчанию».</p>
+  </div>
+</section>
+
 <section id="how">
   <div class="wrap">
     <h2>Как строится план</h2>
@@ -179,6 +330,7 @@
       <li><b>Advisory до автономии.</b> Сначала предложить и объяснить. Полуавтономный и автономный режимы включаются только явным решением владельца.</li>
       <li><b>Внимание — ресурс наравне с токенами.</b> Одна человеческая сессия должна закрывать максимум блокеров при минимуме переключений.</li>
       <li><b>Честная неопределённость.</b> Оценки p50/p80 вместо фальшивой точности: Sova не делает вид, что прогноз точнее, чем есть.</li>
+      <li><b>Единая модель всей системы.</b> Задачи, ресурсы, внимание и политика связаны в одну модель, а не в набор дашбордов. От математики мы не отказываемся — отвергаем только псевдонаучные «биоритмы»; настоящая модель калибруется фактами.</li>
       <li><b>Политики принадлежат человеку.</b> Агент может предложить изменение политики, но не переписать её сам.</li>
       <li><b>Простота — функциональное требование.</b> Vanilla-фронтенд, локальный JSON, ноль лишних зависимостей, пока они не доказали необходимость.</li>
     </ul>
