@@ -188,12 +188,12 @@
         "kind": "madr",
         "path": "docs/handoff.md",
         "section": null,
-        "digest": "96ba671d7dd47bc5edb4788d6e0a40532eebbe5d758a8cf669ae9b66e3b7dd71",
+        "digest": "b3cb63e5984fe53f5413fb7e7cab1a8bd6e5d3eb9e27ebbd4a01c576beb430a7",
         "review": {
           "by": "Peter",
-          "reason": "handoff и decision-log обновлены под ADR 0005: единая модель и целевой план",
-          "at": 1796623520,
-          "previous_digest": "32152124969f74af050a48a538fe195e9428b5c048fac4c8c2ca87e77a93e45d"
+          "reason": "handoff обновлён: ADR 0006 дизайн Ф1 и gap-анализ круг 2",
+          "at": 1796623959,
+          "previous_digest": "96ba671d7dd47bc5edb4788d6e0a40532eebbe5d758a8cf669ae9b66e3b7dd71"
         }
       },
       "owner": "Peter",
