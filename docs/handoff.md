@@ -17,12 +17,13 @@
 3. `docs/adr/0001-sova-planner.md` — базовое архитектурное решение.
 4. `docs/adr/0003-same-origin-ui-and-rule-boundaries.md` — same-origin UI.
 5. `docs/adr/0004-observability-dashboard.md` — панель наблюдения.
-6. `docs/architecture.md` — текущая архитектура и контракты.
-7. `docs/decision-log.md` — хронология решений владельца.
-8. `docs/plan.md` — план MVP.
-9. `docs/open-questions.md` — нерешённые вопросы.
-10. `frontend/PRACTICES.md` — стандарт фронтенда.
-11. `spec.json` — AIM, SCOPE и claims math-coding.
+6. `docs/adr/0005-unified-system-model.md` — единая модель и целевая схема данных.
+7. `docs/architecture.md` — текущая архитектура и контракты.
+8. `docs/decision-log.md` — хронология решений владельца.
+9. `docs/plan.md` — целевой план фаз и исторический MVP.
+10. `docs/open-questions.md` — нерешённые вопросы.
+11. `frontend/PRACTICES.md` — стандарт фронтенда.
+12. `spec.json` — AIM, SCOPE и claims math-coding.
 
 ## Ключевые факты
 
@@ -166,10 +167,12 @@ contract test проверяет форму интеграции, но не жи
 
 ## Приоритет следующего среза
 
-Рекомендуемый порядок:
+Целевой порядок — фазы ADR 0005 (`docs/plan.md`):
 
-1. Calibration report по usage events.
-2. Human attention queue и opt-in окна.
-3. Capability model для guarded execution.
-4. Второй TaskSource через общий `TaskSource` контракт.
-5. Solo installer / box packaging.
+1. Ф1 — формализация: provenance оценок, TTL-проекции, инварианты в тестах.
+2. Ф2 — Attention Broker: окна внимания и пакетные вопросы.
+3. Ф3 — калибровка: forecasts, forecast error, hunger P0/P1.
+4. Ф4 — SQLite solo-store, миграция, retention.
+5. Ф5 — auth-зрелость: 401 ≠ 502, scopes, конфиг с сервера.
+6. Ф6 — второй TaskSource (только после калибровки).
+7. Ф7 — guarded execution (отдельное решение владельца).
