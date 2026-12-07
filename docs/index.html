@@ -127,7 +127,9 @@
     <nav>
       <a href="#rhythms">Ритмы</a>
       <a href="#architecture">Архитектура</a>
+      <a href="#data-model">Модель данных</a>
       <a href="#how">Как работает</a>
+      <a href="#honest-bounds">Границы</a>
       <a href="#philosophy">Философия</a>
       <a href="https://github.com/11111000000/sova">GitHub</a>
     </nav>
@@ -311,14 +313,119 @@
 <section id="how">
   <div class="wrap">
     <h2>Как строится план</h2>
-    <p class="sub">Advisory-план — это версия с объяснением: что выбрано, что отложено и почему.</p>
+    <p class="sub">Advisory-план — это версия с объяснением: что выбрано, что отложено, почему и с какой границей бюджета.</p>
     <ol class="flow">
       <li><b>Сбор открытых задач</b><span>Планируются Todo, Backlog, In_progress и Needs_input. In_review и Blocked ждут человека — это не токенное окно.</span></li>
+      <li><b>Проверка провенанса</b><span>Оценка с меткой External — источник дал число; Default — подставлена политикой и показывается в reason codes. Тихих констант нет.</span></li>
       <li><b>Сортировка по приоритету и сроку</b><span>P0 раньше P1, просроченное и близкие дедлайны поднимаются в score.</span></li>
-      <li><b>Проверка бюджета</b><span>Оценка p80 сравнивается с остатком окна; P2/P3 не расходуют защищённый резерв P0/P1.</span></li>
+      <li><b>Проверка бюджета</b><span>Оценка p80 сравнивается с остатком окна; P2/P3 не расходуют защищённый резерв P0/P1. Tokens bound — Σ p80, консервативная верхняя граница с меткой conservative_upper_bound, а не p80 суммы.</span></li>
       <li><b>WIP-лимит</b><span>Сверх max_active_tasks задача не выбирается, а откладывается с явной причиной.</span></li>
-      <li><b>PlanVersion с reason codes</b><span>Каждое решение объяснено: «нет окна», «не хватает токенов», «защищён резерв», «достигнут WIP-лимит». Автозапуск выключен.</span></li>
+      <li><b>PlanVersion с reason codes</b><span>Каждое решение объяснено: «нет окна», «не хватает токенов», «защищён резерв», «достигнут WIP-лимит», «estimate:default», degraded-флаги усечения. Автозапуск выключен.</span></li>
     </ol>
+    <div class="card" style="margin-top: 24px;">
+      <h3><span class="dot amber"></span>Двухвалютная модель</h3>
+      <p>Токены и часы агента — разные измерения. Они живут в модели рядом, но не сводятся в один скаляр: фиксированный курс — путь к фальшивой точности. Обменный курс — наблюдаемая величина из usage facts, а не константа.</p>
+    </div>
+  </div>
+</section>
+
+<section id="data-model">
+  <div class="wrap">
+    <h2>Целевая модель данных</h2>
+    <p class="sub">Единая модель: задачи, ресурсы, факты, оценки и политика связаны, но не смешиваются.</p>
+    <div class="diagram-scroll">
+      <svg viewBox="0 0 1180 580" role="img" aria-label="Целевая схема данных Sova: TaskProjection с провенансом, ResourceWindow, UsageFact, Estimate, Policy и PlanVersion" font-family="system-ui, 'Segoe UI', Roboto, sans-serif">
+        <rect x="0" y="0" width="1180" height="580" rx="14" fill="#1c212b"/>
+
+        <!-- TaskProjection -->
+        <rect x="30" y="30" width="330" height="180" rx="12" fill="#171c25" stroke="#2e3542"/>
+        <text x="46" y="54" font-size="13" font-weight="700" fill="#8fb8de">TaskProjection</text>
+        <text x="46" y="76" font-size="11" fill="#9aa3b2">source · external_id · ref · title</text>
+        <text x="46" y="94" font-size="11" fill="#9aa3b2">status · priority · due_at</text>
+        <text x="46" y="112" font-size="11" fill="#e8b169">token_p50 · token_p80</text>
+        <text x="46" y="130" font-size="11" fill="#8fc98f">agent_hours_p50 · agent_hours_p80</text>
+        <rect x="46" y="144" width="290" height="46" rx="8" fill="#222835" stroke="#3a5674"/>
+        <text x="58" y="162" font-size="11" fill="#9aa3b2">estimate_provenance:</text>
+        <text x="58" y="180" font-size="11" fill="#e9ecf1">External | Calibrated | Default</text>
+
+        <!-- ResourceWindow -->
+        <rect x="420" y="30" width="280" height="120" rx="12" fill="#171c25" stroke="#2e3542"/>
+        <text x="436" y="54" font-size="13" font-weight="700" fill="#e8b169">ResourceWindow</text>
+        <text x="436" y="76" font-size="11" fill="#9aa3b2">id · provider · kind</text>
+        <text x="436" y="94" font-size="11" fill="#9aa3b2">starts_at · ends_at</text>
+        <text x="436" y="112" font-size="11" fill="#e8b169">capacity_tokens</text>
+        <text x="436" y="130" font-size="11" fill="#8fc98f">used_tokens = Σ facts (derived)</text>
+
+        <!-- UsageFact -->
+        <rect x="420" y="180" width="280" height="120" rx="12" fill="#171c25" stroke="#2e3542"/>
+        <text x="436" y="204" font-size="13" font-weight="700" fill="#8fc98f">UsageFact</text>
+        <text x="436" y="226" font-size="11" fill="#9aa3b2">id · provider · source · external_id</text>
+        <text x="436" y="244" font-size="11" fill="#e8b169">window_id · input_tokens · output_tokens</text>
+        <text x="436" y="262" font-size="11" fill="#9aa3b2">started_at · ended_at · result</text>
+        <text x="436" y="284" font-size="11" fill="#8fc98f">источник истины для used_tokens</text>
+
+        <!-- Estimate -->
+        <rect x="30" y="250" width="180" height="100" rx="12" fill="#171c25" stroke="#2e3542"/>
+        <text x="46" y="274" font-size="13" font-weight="700" fill="#e8b169">Estimate</text>
+        <text x="46" y="296" font-size="11" fill="#9aa3b2">p50 · p80</text>
+        <text x="46" y="314" font-size="11" fill="#e9ecf1">provenance</text>
+        <text x="46" y="336" font-size="10" fill="#79818f">Σ p80 ≠ p80 суммы</text>
+
+        <!-- Policy -->
+        <rect x="750" y="30" width="280" height="150" rx="12" fill="#171c25" stroke="#2e3542"/>
+        <text x="766" y="54" font-size="13" font-weight="700" fill="#8fb8de">Policy</text>
+        <text x="766" y="76" font-size="11" fill="#9aa3b2">max_active_tasks</text>
+        <text x="766" y="94" font-size="11" fill="#e8b169">protected_tokens</text>
+        <text x="766" y="112" font-size="11" fill="#9aa3b2">default_token_p50 · default_token_p80</text>
+        <text x="766" y="134" font-size="11" fill="#8fc98f">принадлежит человеку, не агенту</text>
+
+        <!-- PlanVersion -->
+        <rect x="750" y="210" width="380" height="180" rx="12" fill="#171c25" stroke="#2e3542"/>
+        <text x="766" y="234" font-size="13" font-weight="700" fill="#8fc98f">PlanVersion</text>
+        <text x="766" y="256" font-size="11" fill="#9aa3b2">id · created_at</text>
+        <text x="766" y="274" font-size="11" fill="#e9ecf1">selected_tasks · deferred_tasks</text>
+        <text x="766" y="292" font-size="11" fill="#e8b169">tokens_bound = Σ p80</text>
+        <rect x="766" y="306" width="340" height="36" rx="8" fill="#222835" stroke="#3a5674"/>
+        <text x="778" y="324" font-size="10.5" fill="#e8b169">bound_kind: conservative_upper_bound</text>
+        <text x="766" y="366" font-size="11" fill="#8fc98f">degraded: [ tasks_truncated? ] · reason_codes</text>
+
+        <!-- arrows -->
+        <path d="M360 120 L420 90" stroke="#8fb8de" stroke-width="1.5" fill="none" marker-end="url(#ar-blue)"/>
+        <text x="364" y="110" font-size="10" fill="#8fb8de">оценка</text>
+        <path d="M560 150 L560 180" stroke="#8fc98f" stroke-width="1.5" fill="none" marker-end="url(#ar-green)"/>
+        <text x="570" y="170" font-size="10" fill="#8fc98f">выводит</text>
+        <path d="M210 250 L210 210" stroke="#e8b169" stroke-width="1.5" fill="none" marker-end="url(#ar-amber)"/>
+        <path d="M700 100 L750 100" stroke="#8fb8de" stroke-width="1.5" fill="none" marker-end="url(#ar-blue)"/>
+        <text x="700" y="92" font-size="10" fill="#8fb8de">policy</text>
+        <path d="M750 180 L790 210" stroke="#8fb8de" stroke-width="1.5" fill="none" marker-end="url(#ar-blue)"/>
+        <path d="M360 350 L750 310" stroke="#8fc98f" stroke-width="1.5" fill="none" marker-end="url(#ar-green)" stroke-dasharray="5 5"/>
+        <text x="500" y="335" font-size="10" fill="#8fc98f">feedback: факт калибрует оценку</text>
+
+        <!-- truncation note -->
+        <rect x="30" y="400" width="500" height="60" rx="10" fill="#222835" stroke="#3a5674"/>
+        <text x="46" y="424" font-size="12" font-weight="600" fill="#e8b169">Doska truncation: limit=100</text>
+        <text x="46" y="444" font-size="11" fill="#9aa3b2">items ≥ 100 → truncated: true → plan degraded: [tasks_truncated]</text>
+      </svg>
+    </div>
+
+    <h3 class="block-title">Две валюты без фальшивого курса</h3>
+    <div class="grid">
+      <div class="card"><h3><span class="dot amber"></span>Токены</h3><p>capacity_tokens, token_p50, token_p80, input_tokens, output_tokens. Одна валюта.</p></div>
+      <div class="card"><h3><span class="dot green"></span>Часы агента</h3><p>agent_hours_p50, agent_hours_p80. Другая валюта. Не сводится в один скаляр.</p></div>
+      <div class="card"><h3><span class="dot blue"></span>Курс — наблюдаемый</h3><p>Вычисляется из usage facts по провайдеру и классу задач. Не константа. До данных — две валюты порознь.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="honest-bounds">
+  <div class="wrap">
+    <h2>Честные границы вместо фальшивой точности</h2>
+    <p class="sub">Квантильная арифметика не аддитивна. Sova показывает это явно, а не прячет за красивым числом.</p>
+    <div class="grid">
+      <div class="card"><h3>Σ p80 — не p80 суммы</h3><p>Сумма квантилей — консервативная верхняя граница, а не квантиль суммы. Каждая плановая граница помечена conservative_upper_bound.</p></div>
+      <div class="card"><h3>Провенанс оценок</h3><p>External — источник дал число. Calibrated — выведено из фактов. Default — подставлено политикой, и это видно в reason codes.</p></div>
+      <div class="card"><h3>Вероятностная свёртка — потом</h3><p>Monte-Carlo и распределения появятся в Ф3, после накопления данных о фактических расходах. Сначала факты, потом вероятности.</p></div>
+    </div>
   </div>
 </section>
 
@@ -329,10 +436,11 @@
     <ul class="plain">
       <li><b>Advisory до автономии.</b> Сначала предложить и объяснить. Полуавтономный и автономный режимы включаются только явным решением владельца.</li>
       <li><b>Внимание — ресурс наравне с токенами.</b> Одна человеческая сессия должна закрывать максимум блокеров при минимуме переключений.</li>
-      <li><b>Честная неопределённость.</b> Оценки p50/p80 вместо фальшивой точности: Sova не делает вид, что прогноз точнее, чем есть.</li>
-      <li><b>Единая модель всей системы.</b> Задачи, ресурсы, внимание и политика связаны в одну модель, а не в набор дашбордов. От математики мы не отказываемся — отвергаем только псевдонаучные «биоритмы»; настоящая модель калибруется фактами.</li>
+      <li><b>Честная неопределённость.</b> Оценки p50/p80 с провенансом вместо фальшивой точности: Sova не делает вид, что прогноз точнее, чем есть. Σ p80 — консервативная граница, не p80 суммы.</li>
+      <li><b>Единая модель всей системы.</b> Задачи, ресурсы, внимание и политика связаны в одну модель, а не в набор дашбордов. От математики мы не отказываемся — отвергаем только псевдонаучные «биоритмы»; настоящая модель калибруется фактами. Токены и часы — две валюты без фальшивого курса.</li>
       <li><b>Политики принадлежат человеку.</b> Агент может предложить изменение политики, но не переписать её сам.</li>
-      <li><b>Простота — функциональное требование.</b> Vanilla-фронтенд, локальный JSON, ноль лишних зависимостей, пока они не доказали необходимость.</li>
+      <li><b>Простота — функциональное требование.</b> Vanilla-фронтенд, локальный JSON с миграцией и бэкапами, ноль лишних зависимостей, пока они не доказали необходимость.</li>
+      <li><b>Молчаливая деградация запрещена.</b> Усечение данных, просроченный кэш, Default-оценка — всё видимо в reason codes и degraded-флагах.</li>
     </ul>
   </div>
 </section>

@@ -14,6 +14,11 @@ type source = Doska | Jira | Linear | Github_projects
 
 type window_kind = Five_hour | Weekly | Manual
 
+(* Происхождение оценки: External — источник дал число, Calibrated — выведено
+   из фактов (Ф3), Default — подставила политика. Производная величина,
+   а не хранимое поле: повторные записи не могут разойтись. *)
+type estimate_provenance = External | Calibrated | Default
+
 type task_projection = {
   source : source;
   external_id : string;
@@ -133,3 +138,8 @@ let window_kind_to_string = function
 
 let plan_bound_kind_to_string = function
   | Conservative_upper_bound -> "conservative_upper_bound"
+
+let estimate_provenance_to_string = function
+  | External -> "external"
+  | Calibrated -> "calibrated"
+  | Default -> "default"

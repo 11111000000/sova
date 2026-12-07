@@ -158,6 +158,35 @@ let tests =
             ~windows:[window ()] ~usage_events:[] ~policy:(policy ()) ~now ~degraded:[]
         in
         Alcotest.(check (float 1e-6)) "demand" 10000.0 plan.protected_demand_p80 );
+    ( "Default-оценка видна в reason codes, а не притворяется фактом",
+      `Quick,
+      fun () ->
+        let with_default = task ~token_p80:0.0 "DSK-1" in
+        (* token_p50 = Some 1000.0 в хелпере, поэтому честно соберём задачу без оценок *)
+        let with_default = { with_default with token_p50 = None; token_p80 = None } in
+        let plan =
+          Sova_domain.Plan.build_advisory_plan
+            ~tasks:[with_default] ~windows:[window ()] ~usage_events:[] ~policy:(policy ()) ~now ~degraded:[]
+        in
+        (match plan.selected_tasks with
+        | [selected] ->
+            Alcotest.(check bool)
+              "estimate:default присутствует"
+              true
+              (List.exists (String.equal "estimate:default") selected.reason_codes)
+        | _ -> Alcotest.fail "ожидалась одна задача");
+        let from_source = { with_default with token_p50 = Some 500.0; token_p80 = Some 900.0 } in
+        let plan2 =
+          Sova_domain.Plan.build_advisory_plan
+            ~tasks:[from_source] ~windows:[window ()] ~usage_events:[] ~policy:(policy ()) ~now ~degraded:[]
+        in
+        (match plan2.selected_tasks with
+        | [selected] ->
+            Alcotest.(check bool)
+              "внешняя оценка молчит"
+              false
+              (List.exists (String.equal "estimate:default") selected.reason_codes)
+        | _ -> Alcotest.fail "ожидалась одна задача") );
     ( "жадная раскладка: не поместившаяся P0 не блокирует меньшие задачи",
       `Quick,
       fun () ->

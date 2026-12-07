@@ -15,6 +15,14 @@ let estimate policy (task : task_projection) =
   let p80 = match task.token_p80 with Some x -> x | None -> policy.default_token_p80 in
   (p50, p80)
 
+(* Провенанс оценки — производная величина: источник дал число или его
+   подставила политика. Default обязан быть виден в reason codes — тихая
+   константа это путь к фальшивой точности (ADR 0006). *)
+let estimate_provenance (task : task_projection) =
+  match (task.token_p50, task.token_p80) with
+  | Some _, Some _ -> External
+  | _ -> Default
+
 (* Событие принадлежит окну так же, как при записи: явная ссылка или
    совпадение провайдера с вложенностью времени. Логика живёт в домене,
    потому что это правило модели, а не хранилища. *)
@@ -78,6 +86,11 @@ let build_advisory_plan ~(tasks : task_projection list)
     |> List.map (fun (task : task_projection) ->
            let score, extra_reasons = Priority.score_task ~now task in
            let token_p50, token_p80 = estimate policy task in
+           let provenance_reasons =
+             match estimate_provenance task with
+             | Default -> [ "estimate:default" ]
+             | _ -> []
+           in
            {
              source = task.source;
              external_id = task.external_id;
@@ -89,7 +102,7 @@ let build_advisory_plan ~(tasks : task_projection list)
              token_p80;
              agent_hours_p80 = task.agent_hours_p80;
              due_at = task.due_at;
-             reason_codes = extra_reasons;
+             reason_codes = extra_reasons @ provenance_reasons;
            })
     |> List.sort compare_planned
   in

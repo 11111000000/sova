@@ -209,6 +209,20 @@ assert body["protected_demand_p80"] == 24000.0
 assert body["degraded"] == []
 PY
 
+# Append-only история: план сохранён и читается тем же id
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/plans?limit=5" > "$work/plans.json"
+python3 - "$work/plans.json" "$work/plan.json" <<'PY'
+import json, sys
+plans, plan = sys.argv[1], sys.argv[2]
+with open(plans) as fh:
+    history = json.load(fh)
+with open(plan) as fh:
+    current = json.load(fh)
+assert history["count"] >= 1
+assert history["items"][0]["id"] == current["id"]
+assert history["items"][0]["bound_kind"] == "conservative_upper_bound"
+PY
+
 # WIP-лимит: политика человека обязана ограничивать advisory-план
 curl -fsS -H 'Authorization: Bearer test-token' -H 'content-type: application/json' \
   -d '{"max_active_tasks":1,"protected_tokens":10000,"default_token_p50":5000,"default_token_p80":12000}' \

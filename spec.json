@@ -573,7 +573,7 @@
       ],
       "falsifier": "Расход хранится в окне и расходится с фактами, старая схема ломается молча",
       "register": "fact",
-      "control": "sed -i 's/total +. event_tokens event/total *. event_tokens event/' backend/sova_domain/plan.ml",
+      "control": "sed -i 's/let used = Sova_domain.Plan.window_used_tokens window events/let used = 0.0/' backend/sova_ledger/report.ml",
       "waiver": null
     },
     {
