@@ -179,115 +179,93 @@
     <h2>Архитектура и dataflow</h2>
     <p class="sub">Один взгляд: откуда приходят задачи, где лежат ресурсы, кто принимает решения и что выходит наружу.</p>
     <div class="diagram-scroll">
-      <svg viewBox="0 0 1180 620" role="img" aria-label="Dataflow Sova: внешний трекер, Resource Ledger и человек сходятся в Planner, который строит advisory-план и отдаёт его через API в веб-интерфейс" font-family="system-ui, 'Segoe UI', Roboto, sans-serif">
-        <defs>
-          <marker id="ar-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa3b2"/></marker>
-          <marker id="ar-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8fb8de"/></marker>
-          <marker id="ar-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e8b169"/></marker>
-          <marker id="ar-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8fc98f"/></marker>
-        </defs>
-
-        <rect x="0" y="0" width="1180" height="620" rx="14" fill="#1c212b"/>
-
-        <!-- дуга: приёмка остаётся во внешнем трекере -->
-        <path d="M1016 116 C1016 26 148 26 148 60" fill="none" stroke="#8fc98f" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ar-green)" opacity="0.9"/>
-        <text x="582" y="16" text-anchor="middle" font-size="11" fill="#8fc98f">приёмка и статусы остаются во внешнем трекере</text>
-
-        <!-- внешние источники -->
-        <rect x="16" y="64" width="232" height="190" rx="14" fill="#171c25" stroke="#2e3542"/>
-        <text x="28" y="88" font-size="11" letter-spacing="2" fill="#9aa3b2">ВНЕШНИЕ ИСТОЧНИКИ</text>
-        <rect x="32" y="104" width="200" height="58" rx="10" fill="#222835" stroke="#3a5674"/>
-        <text x="44" y="128" font-size="14.5" font-weight="700" fill="#e9ecf1">Doska</text>
-        <text x="44" y="148" font-size="11" fill="#9aa3b2">GET /api/v1/tasks/mine</text>
-        <rect x="32" y="176" width="200" height="58" rx="10" fill="none" stroke="#2e3542" stroke-dasharray="5 5"/>
-        <text x="44" y="200" font-size="13" fill="#9aa3b2">Jira · Linear · GitHub</text>
-        <text x="44" y="220" font-size="11" fill="#79818f">следующие TaskSource</text>
-
-        <!-- граница Sova -->
-        <rect x="292" y="40" width="580" height="544" rx="16" fill="#191e27" stroke="#2e3542" stroke-width="1.5"/>
-        <text x="306" y="66" font-size="11" letter-spacing="2" fill="#e8b169">SOVA · ADVISORY-ONLY</text>
-
-        <!-- левая колонка: путь задач и ресурсы -->
-        <rect x="312" y="88" width="250" height="68" rx="10" fill="#222835" stroke="#3a5674"/>
-        <text x="326" y="112" font-size="14" font-weight="700" fill="#e9ecf1">TaskSource</text>
-        <text x="326" y="132" font-size="11" fill="#9aa3b2">sova_doska · нормализация на границе</text>
-
-        <rect x="312" y="190" width="250" height="68" rx="10" fill="#222835" stroke="#3a5674"/>
-        <text x="326" y="214" font-size="14" font-weight="700" fill="#e9ecf1">TaskProjection</text>
-        <text x="326" y="234" font-size="11" fill="#9aa3b2">приоритет · статус · срок · p50/p80</text>
-
-        <rect x="312" y="330" width="250" height="92" rx="10" fill="#222835" stroke="#6b5a3a"/>
-        <text x="326" y="354" font-size="14" font-weight="700" fill="#e9ecf1">Resource Ledger</text>
-        <text x="326" y="374" font-size="11" fill="#9aa3b2">sova_ledger · окна 5ч / неделя / manual</text>
-        <text x="326" y="394" font-size="11" fill="#9aa3b2">usage events · policy · резерв P0/P1</text>
-
-        <!-- правая колонка: домен и API -->
-        <rect x="620" y="104" width="244" height="282" rx="14" fill="none" stroke="#3a4252" stroke-dasharray="5 5"/>
-        <text x="628" y="98" font-size="10.5" fill="#79818f">чистый домен: без HTTP, JSON и БД</text>
-
-        <rect x="632" y="120" width="220" height="124" rx="12" fill="#242b39" stroke="#e8b169" stroke-width="1.6"/>
-        <text x="648" y="146" font-size="15" font-weight="700" fill="#e9ecf1">Planner</text>
-        <text x="648" y="166" font-size="11.5" fill="#e8b169">sova_domain</text>
-        <text x="648" y="188" font-size="11.5" fill="#9aa3b2">score: приоритет · сроки</text>
-        <text x="648" y="206" font-size="11.5" fill="#9aa3b2">резерв P0/P1 · WIP-лимит</text>
-        <text x="648" y="224" font-size="11.5" fill="#9aa3b2">reason codes</text>
-
-        <rect x="632" y="292" width="220" height="78" rx="10" fill="#222835" stroke="#b08248"/>
-        <text x="648" y="316" font-size="14" font-weight="700" fill="#e9ecf1">PlanVersion</text>
-        <text x="648" y="336" font-size="11" fill="#9aa3b2">selected · deferred · причина</text>
-        <text x="648" y="356" font-size="11" fill="#9aa3b2">id · explanation</text>
-
-        <rect x="632" y="412" width="220" height="62" rx="10" fill="#222835" stroke="#2e3542"/>
-        <text x="648" y="436" font-size="14" font-weight="700" fill="#e9ecf1">Dream API</text>
-        <text x="648" y="456" font-size="11" fill="#9aa3b2">/api/v1 · static apps/web</text>
-
-        <rect x="632" y="506" width="220" height="62" rx="10" fill="none" stroke="#2e3542" stroke-dasharray="5 5"/>
-        <text x="648" y="530" font-size="13" fill="#9aa3b2">Execution Bridge</text>
-        <text x="648" y="550" font-size="11" fill="#79818f">потом: агенты · capability-права</text>
-
-        <!-- человек и UI -->
-        <rect x="916" y="120" width="200" height="110" rx="12" fill="#222835" stroke="#8fc98f" stroke-width="1.4" stroke-opacity="0.75"/>
-        <text x="932" y="148" font-size="15" font-weight="700" fill="#e9ecf1">Человек</text>
-        <text x="932" y="170" font-size="11.5" fill="#9aa3b2">policy · окна внимания</text>
-        <text x="932" y="190" font-size="11.5" fill="#9aa3b2">приёмка результата</text>
-
-        <rect x="916" y="290" width="200" height="78" rx="10" fill="#222835" stroke="#2e3542"/>
-        <text x="932" y="314" font-size="14" font-weight="700" fill="#e9ecf1">Веб-UI</text>
-        <text x="932" y="334" font-size="11" fill="#9aa3b2">apps/web · @sova/core</text>
-        <text x="932" y="354" font-size="11" fill="#9aa3b2">один origin с API</text>
-
-        <rect x="916" y="420" width="200" height="78" rx="10" fill="none" stroke="#2e3542" stroke-dasharray="5 5"/>
-        <text x="932" y="444" font-size="13" fill="#9aa3b2">Attention Broker</text>
-        <text x="932" y="464" font-size="11" fill="#79818f">потом: вопросы пакетом</text>
-        <text x="932" y="484" font-size="11" fill="#79818f">в opt-in окна</text>
-
-        <!-- стрелки: путь задач -->
-        <path d="M232 133 L312 122" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
-        <text x="244" y="114" font-size="10.5" fill="#8fb8de">задачи</text>
-        <path d="M437 156 L437 190" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
-        <text x="449" y="177" font-size="10.5" fill="#8fb8de">проекция</text>
-        <path d="M562 224 L632 204" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
-
-        <!-- стрелки: ресурсы и план -->
-        <path d="M562 372 L632 240" fill="none" stroke="#e8b169" stroke-width="1.6" marker-end="url(#ar-amber)"/>
-        <text x="566" y="326" font-size="10.5" fill="#e8b169">окна · policy</text>
-        <path d="M742 244 L742 292" fill="none" stroke="#e8b169" stroke-width="1.6" marker-end="url(#ar-amber)"/>
-        <text x="754" y="272" font-size="10.5" fill="#e8b169">advisory-план</text>
-        <path d="M742 370 L742 412" fill="none" stroke="#9aa3b2" stroke-width="1.6" marker-end="url(#ar-muted)"/>
-        <text x="754" y="392" font-size="10.5" fill="#9aa3b2">JSON</text>
-
-        <!-- стрелки: API и UI -->
-        <path d="M852 434 L916 346" fill="none" stroke="#9aa3b2" stroke-width="1.6" marker-end="url(#ar-muted)"/>
-        <text x="856" y="402" font-size="10.5" fill="#9aa3b2">план · ledger</text>
-        <path d="M916 374 L852 452" fill="none" stroke="#9aa3b2" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#ar-muted)"/>
-        <text x="856" y="476" font-size="10.5" fill="#9aa3b2">окна · policy</text>
-        <path d="M1016 290 L1016 230" fill="none" stroke="#8fc98f" stroke-width="1.6" marker-end="url(#ar-green)"/>
-        <text x="1028" y="264" font-size="10.5" fill="#8fc98f">показывает план</text>
-
-        <!-- внимание: будущий пакетный поток -->
-        <path d="M1116 459 C1140 459 1140 175 1116 175" fill="none" stroke="#8fc98f" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#ar-green)" opacity="0.8"/>
-        <text x="1152" y="330" transform="rotate(-90 1152 330)" text-anchor="middle" font-size="10" fill="#8fc98f">вопросы пакетом</text>
-      </svg>
+      <svg viewBox="0 0 1180 620" role="img" aria-label="Dataflow Sova: Doska, Resource Ledger и человек сходятся в Planner; план уходит в UI, история append-only, приёмка остаётся в трекере" font-family="system-ui, 'Segoe UI', Roboto, sans-serif">
+                <rect x="0" y="0" width="1180" height="620" rx="14" fill="#1c212b"/>
+                <defs>
+                <marker id="ar-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa3b2"/></marker>
+                <marker id="ar-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8fb8de"/></marker>
+                <marker id="ar-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e8b169"/></marker>
+                <marker id="ar-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8fc98f"/></marker>
+                
+                </defs>
+                <rect x="14" y="70" width="232" height="190" rx="14" fill="#171c25" stroke="#2e3542" stroke-width="1.2"/>
+                <text x="26" y="92" font-size="11" font-weight="700" fill="#9aa3b2">ВНЕШНИЕ ИСТОЧНИКИ</text>
+                <rect x="290" y="64" width="580" height="536" rx="16" fill="#191e27" stroke="#2e3542" stroke-width="1.5"/>
+                <text x="302" y="84" font-size="11" font-weight="700" fill="#e8b169">SOVA · ADVISORY-ONLY</text>
+                <rect x="623" y="102" width="244" height="274" rx="14" fill="none" stroke="#3a4252" stroke-width="1.2" stroke-dasharray="5 5"/>
+                <text x="631" y="98" font-size="10" font-weight="700" fill="#79818f">чистый домен: без HTTP, JSON и БД</text>
+                <rect x="30" y="96" width="210" height="60" rx="10" fill="#222835" stroke="#3a5674" stroke-width="1.2"/>
+                <text x="44" y="120" font-size="14" font-weight="700" fill="#e9ecf1">Doska</text>
+                <text x="44" y="154" font-size="11" fill="#9aa3b2" font-weight="400">GET /api/v1/tasks/mine</text>
+                <rect x="30" y="176" width="210" height="60" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2" stroke-dasharray="5 5"/>
+                <text x="44" y="200" font-size="13" font-weight="700" fill="#9aa3b2">Jira · Linear · GitHub</text>
+                <text x="44" y="234" font-size="11" fill="#79818f" font-weight="400">следующие TaskSource</text>
+                <rect x="315" y="96" width="250" height="60" rx="10" fill="#222835" stroke="#3a5674" stroke-width="1.2"/>
+                <text x="329" y="120" font-size="14" font-weight="700" fill="#e9ecf1">TaskSource</text>
+                <text x="329" y="154" font-size="11" fill="#9aa3b2" font-weight="400">sova_doska · нормализация на границе</text>
+                <rect x="315" y="190" width="250" height="64" rx="10" fill="#222835" stroke="#3a5674" stroke-width="1.2"/>
+                <text x="329" y="214" font-size="14" font-weight="700" fill="#e9ecf1">TaskProjection</text>
+                <text x="329" y="248" font-size="11" fill="#9aa3b2" font-weight="400">приоритет · статус · срок · p50/p80</text>
+                <text x="329" y="267" font-size="11" fill="#9aa3b2" font-weight="400">provenance оценок</text>
+                <rect x="315" y="330" width="250" height="88" rx="10" fill="#222835" stroke="#6b5a3a" stroke-width="1.2"/>
+                <text x="329" y="354" font-size="14" font-weight="700" fill="#e9ecf1">Resource Ledger</text>
+                <text x="329" y="388" font-size="11" fill="#9aa3b2" font-weight="400">sova_ledger · окна 5ч / неделя / manual</text>
+                <text x="329" y="407" font-size="11" fill="#9aa3b2" font-weight="400">usage events · policy · резерв P0/P1</text>
+                <text x="329" y="426" font-size="11" fill="#9aa3b2" font-weight="400">used = Σ фактов (вывод)</text>
+                <rect x="635" y="116" width="220" height="124" rx="10" fill="#242b39" stroke="#e8b169" stroke-width="1.6"/>
+                <text x="649" y="140" font-size="15" font-weight="700" fill="#e9ecf1">Planner</text>
+                <text x="649" y="174" font-size="11.5" fill="#e8b169" font-weight="600">sova_domain</text>
+                <text x="649" y="193" font-size="11.5" fill="#9aa3b2" font-weight="400">score: приоритет · сроки</text>
+                <text x="649" y="212" font-size="11.5" fill="#9aa3b2" font-weight="400">резерв P0/P1 · WIP-лимит</text>
+                <text x="649" y="231" font-size="11.5" fill="#9aa3b2" font-weight="400">reason codes</text>
+                <rect x="635" y="286" width="220" height="76" rx="10" fill="#222835" stroke="#b08248" stroke-width="1.2"/>
+                <text x="649" y="310" font-size="14" font-weight="700" fill="#e9ecf1">PlanVersion</text>
+                <text x="649" y="344" font-size="11" fill="#9aa3b2" font-weight="400">selected · deferred · причина</text>
+                <text x="649" y="363" font-size="11" fill="#9aa3b2" font-weight="400">tokens_bound = Σ p80 · upper bound</text>
+                <text x="649" y="382" font-size="11" fill="#9aa3b2" font-weight="400">agent_hours_bound · degraded</text>
+                <rect x="635" y="400" width="220" height="60" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2"/>
+                <text x="649" y="424" font-size="14" font-weight="700" fill="#e9ecf1">Dream API</text>
+                <text x="649" y="458" font-size="11" fill="#9aa3b2" font-weight="400">/api/v1 · static apps/web</text>
+                <rect x="635" y="500" width="220" height="60" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2" stroke-dasharray="5 5"/>
+                <text x="649" y="524" font-size="13" font-weight="700" fill="#9aa3b2">Execution Bridge</text>
+                <text x="649" y="558" font-size="11" fill="#79818f" font-weight="400">потом: агенты · capability-права</text>
+                <rect x="925" y="116" width="215" height="110" rx="10" fill="#222835" stroke="#8fc98f" stroke-width="1.4"/>
+                <text x="939" y="140" font-size="15" font-weight="700" fill="#e9ecf1">Человек</text>
+                <text x="939" y="174" font-size="11" fill="#9aa3b2" font-weight="400">policy · окна внимания</text>
+                <text x="939" y="193" font-size="11" fill="#9aa3b2" font-weight="400">приёмка результата</text>
+                <rect x="925" y="290" width="215" height="76" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2"/>
+                <text x="939" y="314" font-size="14" font-weight="700" fill="#e9ecf1">Веб-UI</text>
+                <text x="939" y="348" font-size="11" fill="#9aa3b2" font-weight="400">apps/web · @sova/core</text>
+                <text x="939" y="367" font-size="11" fill="#9aa3b2" font-weight="400">один origin с API</text>
+                <rect x="925" y="430" width="215" height="76" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2" stroke-dasharray="5 5"/>
+                <text x="939" y="454" font-size="13" font-weight="700" fill="#9aa3b2">Attention Broker</text>
+                <text x="939" y="488" font-size="11" fill="#79818f" font-weight="400">потом: вопросы пакетом</text>
+                <text x="939" y="507" font-size="11" fill="#79818f" font-weight="400">в opt-in окна</text>
+                <polyline points="240 126 315 126" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
+                <text x="277" y="116" font-size="10" fill="#8fb8de" text-anchor="middle">задачи</text>
+                <polyline points="440 156 440 190" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
+                <text x="452" y="177" font-size="10" fill="#8fb8de" text-anchor="start">проекция</text>
+                <polyline points="565 222 635 222" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
+                <text x="571" y="212" font-size="10" fill="#8fb8de" text-anchor="start">проекции</text>
+                <polyline points="565 374 600 374 600 235 635 235" fill="none" stroke="#e8b169" stroke-width="1.6" marker-end="url(#ar-amber)"/>
+                <text x="572" y="394" font-size="10" fill="#e8b169" text-anchor="start">окна · policy</text>
+                <polyline points="745 240 745 286" fill="none" stroke="#e8b169" stroke-width="1.6" marker-end="url(#ar-amber)"/>
+                <text x="757" y="267" font-size="10" fill="#e8b169" text-anchor="start">advisory-план</text>
+                <polyline points="745 362 745 400" fill="none" stroke="#9aa3b2" stroke-width="1.6" marker-end="url(#ar-muted)"/>
+                <text x="757" y="386" font-size="10" fill="#9aa3b2" text-anchor="start">JSON</text>
+                <polyline points="855 430 884 430 884 328 925 328" fill="none" stroke="#9aa3b2" stroke-width="1.6" marker-end="url(#ar-muted)"/>
+                <text x="878" y="384" font-size="10" fill="#9aa3b2" text-anchor="end">план · ledger</text>
+                <polyline points="925 350 900 350 900 445 855 445" fill="none" stroke="#9aa3b2" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#ar-muted)"/>
+                <text x="906" y="412" font-size="10" fill="#9aa3b2" text-anchor="start">окна · policy</text>
+                <polyline points="1032 290 1032 226" fill="none" stroke="#8fc98f" stroke-width="1.6" marker-end="url(#ar-green)"/>
+                <text x="1044" y="262" font-size="10" fill="#8fc98f" text-anchor="start">показывает план</text>
+                <path d="M 1032 116 C 1032 20, 135 20, 135 96" fill="none" stroke="#8fc98f" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ar-green)" opacity="0.9"/>
+                <text x="583" y="16" font-size="10.5" fill="#8fc98f" text-anchor="middle">приёмка и статусы остаются во внешнем трекере</text>
+                <path d="M 1140 468 C 1172 468, 1172 171, 1140 171" fill="none" stroke="#8fc98f" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ar-green)" opacity="0.9"/>
+                <text x="1163" y="320" font-size="10" fill="#8fc98f" text-anchor="middle" transform="rotate(-90 1163 320)">вопросы пакетом</text>
+                <text x="30" y="560" font-size="11" fill="#79818f" text-anchor="start" font-weight="400">синий — задачи · янтарный — ресурсы и план · зелёный — человек · пунктир — будущее</text>
+                <text x="30" y="582" font-size="11" fill="#79818f" text-anchor="start" font-weight="400">истина задачи — внешняя; факты наблюдения — локальные append-only</text>
+                </svg>
     </div>
 
     <h3 class="block-title">Границы контекстов</h3>
@@ -371,6 +349,9 @@ sequenceDiagram
   API-->>UI: план · границы · reason codes
   UI-->>H: что делать сейчас
   Note over D,API: усечение источника → degraded: tasks_truncated
+  Note over API,D: 401 ≠ 502: живость Doska отдельно от токена
+  Note over L: used = Σ фактов · окно не владеет числом
+  Note over Hist: append-only: прошлое не переписывается
 </pre>
     </div>
   </div>
@@ -381,78 +362,70 @@ sequenceDiagram
     <h2>Целевая модель данных</h2>
     <p class="sub">Единая модель: задачи, ресурсы, факты, оценки и политика связаны, но не смешиваются.</p>
     <div class="diagram-scroll">
-      <svg viewBox="0 0 1180 580" role="img" aria-label="Целевая схема данных Sova: TaskProjection с провенансом, ResourceWindow, UsageFact, Estimate, Policy и PlanVersion" font-family="system-ui, 'Segoe UI', Roboto, sans-serif">
-        <rect x="0" y="0" width="1180" height="580" rx="14" fill="#1c212b"/>
-
-        <!-- TaskProjection -->
-        <rect x="30" y="30" width="330" height="180" rx="12" fill="#171c25" stroke="#2e3542"/>
-        <text x="46" y="54" font-size="13" font-weight="700" fill="#8fb8de">TaskProjection</text>
-        <text x="46" y="76" font-size="11" fill="#9aa3b2">source · external_id · ref · title</text>
-        <text x="46" y="94" font-size="11" fill="#9aa3b2">status · priority · due_at</text>
-        <text x="46" y="112" font-size="11" fill="#e8b169">token_p50 · token_p80</text>
-        <text x="46" y="130" font-size="11" fill="#8fc98f">agent_hours_p50 · agent_hours_p80</text>
-        <rect x="46" y="144" width="290" height="46" rx="8" fill="#222835" stroke="#3a5674"/>
-        <text x="58" y="162" font-size="11" fill="#9aa3b2">estimate_provenance:</text>
-        <text x="58" y="180" font-size="11" fill="#e9ecf1">External | Calibrated | Default</text>
-
-        <!-- ResourceWindow -->
-        <rect x="420" y="30" width="280" height="120" rx="12" fill="#171c25" stroke="#2e3542"/>
-        <text x="436" y="54" font-size="13" font-weight="700" fill="#e8b169">ResourceWindow</text>
-        <text x="436" y="76" font-size="11" fill="#9aa3b2">id · provider · kind</text>
-        <text x="436" y="94" font-size="11" fill="#9aa3b2">starts_at · ends_at</text>
-        <text x="436" y="112" font-size="11" fill="#e8b169">capacity_tokens</text>
-        <text x="436" y="130" font-size="11" fill="#8fc98f">used_tokens = Σ facts (derived)</text>
-
-        <!-- UsageFact -->
-        <rect x="420" y="180" width="280" height="120" rx="12" fill="#171c25" stroke="#2e3542"/>
-        <text x="436" y="204" font-size="13" font-weight="700" fill="#8fc98f">UsageFact</text>
-        <text x="436" y="226" font-size="11" fill="#9aa3b2">id · provider · source · external_id</text>
-        <text x="436" y="244" font-size="11" fill="#e8b169">window_id · input_tokens · output_tokens</text>
-        <text x="436" y="262" font-size="11" fill="#9aa3b2">started_at · ended_at · result</text>
-        <text x="436" y="284" font-size="11" fill="#8fc98f">источник истины для used_tokens</text>
-
-        <!-- Estimate -->
-        <rect x="30" y="250" width="180" height="100" rx="12" fill="#171c25" stroke="#2e3542"/>
-        <text x="46" y="274" font-size="13" font-weight="700" fill="#e8b169">Estimate</text>
-        <text x="46" y="296" font-size="11" fill="#9aa3b2">p50 · p80</text>
-        <text x="46" y="314" font-size="11" fill="#e9ecf1">provenance</text>
-        <text x="46" y="336" font-size="10" fill="#79818f">Σ p80 ≠ p80 суммы</text>
-
-        <!-- Policy -->
-        <rect x="750" y="30" width="280" height="150" rx="12" fill="#171c25" stroke="#2e3542"/>
-        <text x="766" y="54" font-size="13" font-weight="700" fill="#8fb8de">Policy</text>
-        <text x="766" y="76" font-size="11" fill="#9aa3b2">max_active_tasks</text>
-        <text x="766" y="94" font-size="11" fill="#e8b169">protected_tokens</text>
-        <text x="766" y="112" font-size="11" fill="#9aa3b2">default_token_p50 · default_token_p80</text>
-        <text x="766" y="134" font-size="11" fill="#8fc98f">принадлежит человеку, не агенту</text>
-
-        <!-- PlanVersion -->
-        <rect x="750" y="210" width="380" height="180" rx="12" fill="#171c25" stroke="#2e3542"/>
-        <text x="766" y="234" font-size="13" font-weight="700" fill="#8fc98f">PlanVersion</text>
-        <text x="766" y="256" font-size="11" fill="#9aa3b2">id · created_at</text>
-        <text x="766" y="274" font-size="11" fill="#e9ecf1">selected_tasks · deferred_tasks</text>
-        <text x="766" y="292" font-size="11" fill="#e8b169">tokens_bound = Σ p80</text>
-        <rect x="766" y="306" width="340" height="36" rx="8" fill="#222835" stroke="#3a5674"/>
-        <text x="778" y="324" font-size="10.5" fill="#e8b169">bound_kind: conservative_upper_bound</text>
-        <text x="766" y="366" font-size="11" fill="#8fc98f">degraded: [ tasks_truncated? ] · reason_codes</text>
-
-        <!-- arrows -->
-        <path d="M360 120 L420 90" stroke="#8fb8de" stroke-width="1.5" fill="none" marker-end="url(#ar-blue)"/>
-        <text x="364" y="110" font-size="10" fill="#8fb8de">оценка</text>
-        <path d="M560 150 L560 180" stroke="#8fc98f" stroke-width="1.5" fill="none" marker-end="url(#ar-green)"/>
-        <text x="570" y="170" font-size="10" fill="#8fc98f">выводит</text>
-        <path d="M210 250 L210 210" stroke="#e8b169" stroke-width="1.5" fill="none" marker-end="url(#ar-amber)"/>
-        <path d="M700 100 L750 100" stroke="#8fb8de" stroke-width="1.5" fill="none" marker-end="url(#ar-blue)"/>
-        <text x="700" y="92" font-size="10" fill="#8fb8de">policy</text>
-        <path d="M750 180 L790 210" stroke="#8fb8de" stroke-width="1.5" fill="none" marker-end="url(#ar-blue)"/>
-        <path d="M360 350 L750 310" stroke="#8fc98f" stroke-width="1.5" fill="none" marker-end="url(#ar-green)" stroke-dasharray="5 5"/>
-        <text x="500" y="335" font-size="10" fill="#8fc98f">feedback: факт калибрует оценку</text>
-
-        <!-- truncation note -->
-        <rect x="30" y="400" width="500" height="60" rx="10" fill="#222835" stroke="#3a5674"/>
-        <text x="46" y="424" font-size="12" font-weight="600" fill="#e8b169">Doska truncation: limit=100</text>
-        <text x="46" y="444" font-size="11" fill="#9aa3b2">items ≥ 100 → truncated: true → plan degraded: [tasks_truncated]</text>
-      </svg>
+      <svg viewBox="0 0 1180 580" role="img" aria-label="Модель данных Sova: TaskProjection с provenance, ResourceWindow с выводимым расходом, append-only UsageFact, Policy человека и PlanVersion с честными границами" font-family="system-ui, 'Segoe UI', Roboto, sans-serif">
+                <rect x="0" y="0" width="1180" height="580" rx="14" fill="#1c212b"/>
+                <defs>
+                <marker id="ar-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa3b2"/></marker>
+                <marker id="ar-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8fb8de"/></marker>
+                <marker id="ar-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e8b169"/></marker>
+                <marker id="ar-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8fc98f"/></marker>
+                
+                </defs>
+                <rect x="30" y="30" width="330" height="190" rx="10" fill="#222835" stroke="#3a5674" stroke-width="1.2"/>
+                <text x="46" y="56" font-size="13" font-weight="700" fill="#8fb8de">TaskProjection</text>
+                <text x="46" y="94" font-size="11" fill="#9aa3b2" font-weight="400">source · external_id · ref · title</text>
+                <text x="46" y="115" font-size="11" fill="#9aa3b2" font-weight="400">status · priority · due_at</text>
+                <text x="46" y="136" font-size="11" fill="#e8b169" font-weight="400">token_p50 · token_p80</text>
+                <text x="46" y="157" font-size="11" fill="#8fc98f" font-weight="400">agent_hours_p50 · agent_hours_p80</text>
+                <rect x="46" y="134" width="298" height="56" rx="8" fill="none" stroke="#3a4252" stroke-dasharray="4 4"/>
+                <text x="58" y="156" font-size="11.5" fill="#9aa3b2">estimate_provenance:</text>
+                <text x="58" y="176" font-size="11.5" fill="#e9ecf1">External | Calibrated | Default</text>
+                <rect x="420" y="30" width="280" height="120" rx="10" fill="#222835" stroke="#6b5a3a" stroke-width="1.2"/>
+                <text x="436" y="56" font-size="13" font-weight="700" fill="#e8b169">ResourceWindow</text>
+                <text x="436" y="94" font-size="11" fill="#9aa3b2" font-weight="400">id · provider · kind</text>
+                <text x="436" y="115" font-size="11" fill="#9aa3b2" font-weight="400">starts_at · ends_at</text>
+                <text x="436" y="136" font-size="11" fill="#9aa3b2" font-weight="400">capacity_tokens</text>
+                <text x="436" y="157" font-size="11" fill="#e8b169" font-weight="400">used_tokens = Σ facts (derived)</text>
+                <rect x="750" y="30" width="280" height="140" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2"/>
+                <text x="766" y="56" font-size="13" font-weight="700" fill="#e9ecf1">Policy</text>
+                <text x="766" y="94" font-size="11" fill="#9aa3b2" font-weight="400">max_active_tasks</text>
+                <text x="766" y="115" font-size="11" fill="#9aa3b2" font-weight="400">protected_tokens</text>
+                <text x="766" y="136" font-size="11" fill="#9aa3b2" font-weight="400">default_token_p50 · default_token_p80</text>
+                <text x="766" y="157" font-size="11" fill="#8fc98f" font-weight="400">принадлежит человеку, не агенту</text>
+                <rect x="420" y="200" width="280" height="130" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2"/>
+                <text x="436" y="226" font-size="13" font-weight="700" fill="#e9ecf1">UsageFact</text>
+                <text x="436" y="264" font-size="11" fill="#9aa3b2" font-weight="400">id · provider · source · external_id</text>
+                <text x="436" y="285" font-size="11" fill="#9aa3b2" font-weight="400">window_id · input_tokens · output_tokens</text>
+                <text x="436" y="306" font-size="11" fill="#9aa3b2" font-weight="400">started_at · ended_at · result</text>
+                <text x="436" y="327" font-size="11" fill="#8fc98f" font-weight="400">append-only факт наблюдения</text>
+                <rect x="30" y="290" width="330" height="90" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2"/>
+                <text x="46" y="316" font-size="13" font-weight="700" fill="#e9ecf1">Estimate</text>
+                <text x="46" y="354" font-size="11" fill="#9aa3b2" font-weight="400">p50 · p80 · provenance</text>
+                <text x="46" y="375" font-size="11" fill="#e8b169" font-weight="400">Σ p80 ≠ p80 суммы — только верхняя граница</text>
+                <rect x="750" y="220" width="390" height="180" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2"/>
+                <text x="766" y="246" font-size="13" font-weight="700" fill="#e8b169">PlanVersion</text>
+                <text x="766" y="284" font-size="11" fill="#9aa3b2" font-weight="400">id · created_at</text>
+                <text x="766" y="305" font-size="11" fill="#9aa3b2" font-weight="400">selected_tasks · deferred_tasks</text>
+                <text x="766" y="326" font-size="11" fill="#e8b169" font-weight="400">tokens_bound = Σ p80</text>
+                <text x="766" y="347" font-size="11" fill="#8fc98f" font-weight="400">agent_hours_bound · bound_kind</text>
+                <text x="766" y="368" font-size="11" fill="#9aa3b2" font-weight="400">degraded: [ tasks_truncated? ] · reason_codes</text>
+                <rect x="30" y="480" width="500" height="60" rx="10" fill="#222835" stroke="#2e3542" stroke-width="1.2" stroke-dasharray="5 5"/>
+                <text x="44" y="504" font-size="12" font-weight="700" fill="#9aa3b2">Doska truncation: limit=100</text>
+                <text x="44" y="538" font-size="11" fill="#79818f" font-weight="400">items ≥ 100 → truncated: true → plan degraded: [tasks_truncated]</text>
+                <polyline points="195 220 195 290" fill="none" stroke="#8fb8de" stroke-width="1.6" marker-end="url(#ar-blue)"/>
+                <text x="207" y="259" font-size="10" fill="#8fb8de" text-anchor="start">оценка</text>
+                <polyline points="560 200 560 150" fill="none" stroke="#e8b169" stroke-width="1.6" marker-end="url(#ar-amber)"/>
+                <text x="572" y="179" font-size="10" fill="#e8b169" text-anchor="start">used = Σ фактов</text>
+                <polyline points="360 335 390 335 390 265 420 265" fill="none" stroke="#8fc98f" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#ar-green)"/>
+                <text x="366" y="352" font-size="10" fill="#8fc98f" text-anchor="start">факт калибрует оценку (Ф3)</text>
+                <polyline points="890 170 890 220" fill="none" stroke="#9aa3b2" stroke-width="1.6" marker-end="url(#ar-muted)"/>
+                <text x="902" y="199" font-size="10" fill="#9aa3b2" text-anchor="start">версия политики</text>
+                <polyline points="700 90 725 90 725 250 750 250" fill="none" stroke="#e8b169" stroke-width="1.6" marker-end="url(#ar-amber)"/>
+                <text x="708" y="82" font-size="10" fill="#e8b169" text-anchor="start">окна</text>
+                <polyline points="700 300 750 300" fill="none" stroke="#e8b169" stroke-width="1.6" marker-end="url(#ar-amber)"/>
+                <text x="746" y="292" font-size="10" fill="#e8b169" text-anchor="end">факты</text>
+                <text x="580" y="560" font-size="11" fill="#79818f" text-anchor="start" font-weight="400"> янтарный — ресурсы и границы · зелёный — человек и наблюдения · синий — задачи</text>
+                </svg>
     </div>
 
     <h3 class="block-title">Две валюты без фальшивого курса</h3>
@@ -596,20 +569,55 @@ erDiagram
      рендер на клиенте; без сети страница остаётся читаемой, диаграммы — нет. -->
 <script type="module">
   import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  // Единая палитра сайта: фон #1c212b, карточки #222835/#242b39, янтарь #e8b169,
+  // текст #e9ecf1, приглушённый #9aa3b2. Схемы Mermaid и ручные SVG неразличимы по стилю.
   mermaid.initialize({
     startOnLoad: true,
-    theme: "dark",
+    theme: "base",
     themeVariables: {
+      darkMode: true,
       background: "#1c212b",
+      fontFamily: "system-ui, 'Segoe UI', Roboto, sans-serif",
+      fontSize: "14px",
       primaryColor: "#222835",
       primaryTextColor: "#e9ecf1",
       primaryBorderColor: "#3a4252",
-      lineColor: "#9aa3b2",
       secondaryColor: "#242b39",
-      tertiaryColor: "#1c212b",
-      fontFamily: "system-ui, 'Segoe UI', Roboto, sans-serif",
-      fontSize: "14px",
+      secondaryTextColor: "#e9ecf1",
+      secondaryBorderColor: "#b08248",
+      tertiaryColor: "#171c25",
+      tertiaryTextColor: "#9aa3b2",
+      tertiaryBorderColor: "#2e3542",
+      lineColor: "#9aa3b2",
+      textColor: "#e9ecf1",
+      mainBkg: "#222835",
+      nodeBorder: "#3a4252",
+      clusterBkg: "#171c25",
+      clusterBorder: "#2e3542",
+      edgeLabelBackground: "#1c212b",
+      actorBkg: "#222835",
+      actorBorder: "#3a4252",
+      actorTextColor: "#e9ecf1",
+      actorLineColor: "#9aa3b2",
+      signalColor: "#e9ecf1",
+      signalTextColor: "#e9ecf1",
+      labelBoxBkgColor: "#242b39",
+      labelBoxBorderColor: "#e8b169",
+      labelTextColor: "#e8b169",
+      loopTextColor: "#e8b169",
+      noteBkgColor: "#242b39",
+      noteBorderColor: "#e8b169",
+      noteTextColor: "#e9ecf1",
+      activationBkgColor: "#242b39",
+      activationBorderColor: "#b08248",
+      sequenceNumberColor: "#14181f",
+      attributeBackgroundColorOdd: "#222835",
+      attributeBackgroundColorEven: "#242b39",
     },
+    er: { useMaxWidth: true },
+    sequence: { useMaxWidth: true },
+    state: { useMaxWidth: true },
+    flowchart: { curve: "basis", useMaxWidth: true },
   });
 </script>
 </body>
