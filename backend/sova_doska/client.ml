@@ -19,11 +19,17 @@ let config_of token =
   in
   Printf.sprintf "header = \"Authorization: Bearer %s\"\n" (escape token)
 
+(* Потолок страницы Doska. Достижение потолка — не ошибка, а деградация:
+   ответ обязан нести truncated, чтобы план не строился молча по неполной
+   картине (принцип «молчаливое обрезание запрещено»). *)
+let page_limit = 100
+
 let run ~url ~token =
   let argv =
     [|
       "curl"; "--silent"; "--show-error"; "--fail-with-body"; "--max-time"; "30";
-      "--config"; "-"; "--get"; "--data-urlencode"; "limit=100"; "--url"; url;
+      "--config"; "-"; "--get"; "--data-urlencode";
+      "limit=" ^ string_of_int page_limit; "--url"; url;
     |]
   in
   let env = [| "PATH=" ^ (match Sys.getenv_opt "PATH" with Some path -> path | None -> "/usr/bin:/bin") |] in
@@ -216,6 +222,8 @@ let parse_task json =
   in
   let* token_p50 = optional_float json "token_p50" in
   let* token_p80 = optional_float json "token_p80" in
+  let* agent_hours_p50 = optional_float json "agent_hours_p50" in
+  let* agent_hours_p80 = optional_float json "agent_hours_p80" in
   let* assignee_id = optional_string json "assignee_id" in
   Ok
     {
@@ -228,8 +236,12 @@ let parse_task json =
       due_at;
       token_p50;
       token_p80;
+      agent_hours_p50;
+      agent_hours_p80;
       assignee_id;
     }
+
+type tasks_page = { tasks : task_projection list; truncated : bool }
 
 let parse_tasks body =
   let open Result in
@@ -248,6 +260,16 @@ let parse_tasks body =
           | _, Error error -> Error error)
         (Ok []) items
       |> Result.map List.rev
+      |> Result.map (fun tasks ->
+             let truncated = List.length tasks >= page_limit in
+             (* Держим не больше page_limit даже от сервера, который игнорирует
+                limit: усечение возможно, и оно обязано быть видимым. *)
+             let tasks =
+               if truncated then
+                 List.filteri (fun index _ -> index < page_limit) tasks
+               else tasks
+             in
+             { tasks; truncated })
   | _ -> Error "Ответ Doska не содержит массив items"
 
 let list_tasks ~base_url ~token =

@@ -34,6 +34,7 @@ const elements = {
   refresh: document.querySelector("#refresh"),
   planStatus: document.querySelector("#plan-status"),
   planError: document.querySelector("#plan-error"),
+  planDegraded: document.querySelector("#plan-degraded"),
   plan: document.querySelector("#plan"),
   explanation: document.querySelector("#explanation"),
   selectedCount: document.querySelector("#selected-count"),
@@ -137,7 +138,7 @@ function unwrap(section, result) {
   return result.value;
 }
 
-function item(parent, primary, secondary) {
+function item(parent, primary, secondary, tertiary) {
   const li = document.createElement("li");
   const title = document.createElement("strong");
   title.textContent = primary;
@@ -145,7 +146,17 @@ function item(parent, primary, secondary) {
   meta.className = "muted";
   meta.textContent = secondary;
   li.append(title, meta);
+  if (tertiary !== undefined && tertiary !== "") {
+    const note = document.createElement("div");
+    note.className = "muted";
+    note.textContent = tertiary;
+    li.append(note);
+  }
   parent.append(li);
+}
+
+function formatHours(value) {
+  return `${Number(value.toFixed(1))} ч`;
 }
 
 function badge(parent, text, tone) {
@@ -158,18 +169,29 @@ function badge(parent, text, tone) {
 /* ---------- Сейчас: план и история ---------- */
 
 function renderPlan(plan) {
+  const degradedNote =
+    plan.degraded.includes("tasks_truncated")
+      ? "Doska отдала не все задачи: план построен по неполной картине."
+      : "";
+  elements.planDegraded.textContent = degradedNote;
+  elements.planDegraded.hidden = degradedNote === "";
   elements.explanation.textContent = plan.explanation;
   elements.selectedCount.textContent = String(plan.selected_tasks.length);
   elements.deferredCount.textContent = String(plan.deferred_tasks.length);
   elements.selected.replaceChildren();
   elements.deferred.replaceChildren();
+  const hoursBound =
+    plan.agent_hours_bound === null ? "" : ` · часы агента ≤ ${formatHours(plan.agent_hours_bound)}`;
+  const boundNote = `Бюджет плана — верхняя граница: токены ≤ ${formatTokens(plan.tokens_bound)}${hoursBound} (Σ p80, не p80 суммы)`;
   for (const task of plan.selected_tasks) {
     const reasons = formatReasons(task.reason_codes);
     const due = task.due_at === null ? "" : ` · до ${formatEpochSeconds(task.due_at)}`;
+    const hours = task.agent_hours_p80 === null ? "" : ` · часы ≤ ${formatHours(task.agent_hours_p80)}`;
     item(
       elements.selected,
       `${task.ref} — ${task.title}`,
-      `${task.priority.toUpperCase()} · p80 ${formatTokens(task.token_p80)}${due} · ${reasons}`,
+      `${task.priority.toUpperCase()} · p80 ${formatTokens(task.token_p80)}${hours}${due} · ${reasons}`,
+      boundNote,
     );
   }
   for (const deferred of plan.deferred_tasks) {
@@ -313,9 +335,10 @@ async function loadResources() {
 function renderTasks(tasks) {
   elements.statusCounters.replaceChildren();
   elements.taskGroups.replaceChildren();
-  const truncated = tasks.count > tasks.items.length;
-  elements.tasksTruncated.textContent =
-    truncated ? `Показаны первые ${tasks.items.length} из ${tasks.count}: Doska отдаёт не более 100.` : "";
+  const truncated = tasks.truncated === true;
+  elements.tasksTruncated.textContent = truncated
+    ? "Doska отдала потолок выборки: показаны не все задачи — статус-счётчики неполные."
+    : "";
   elements.tasksTruncated.hidden = !truncated;
   for (const status of Object.keys(statusLabels)) {
     const counter = document.createElement("div");

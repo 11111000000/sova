@@ -130,26 +130,31 @@ contract test проверяет форму интеграции, но не жи
 
 ## Как работать по math-coding
 
-Статус на 2026-12-05: `mathc run` — green по четырнадцати активным claims. uncovered
+Статус на 2026-12-07: `mathc run` — green по двадцати активным claims. uncovered
 список сообщается вместе с green и остаётся advisory; он не превращается в
 скрытый долг.
 
 Активные claims:
 
 1. `advisory-plan-protected-budget`
-2. `doska-tasksource-normalization`
-3. `resource-ledger-persistence`
-4. `frontend-reason-format`
-5. `live-doska-api-contract`
-6. `session-handoff-integrity`
-7. `planner-wip-and-statuses`
-8. `usage-window-attribution`
-9. `doska-iso-due-dates`
-10. `web-ui-same-origin-core`
-11. `system-diagnostics-honest`
-12. `usage-report-burn-backend`
-13. `plan-history-append-only`
-14. `ui-live-observability`
+2. `resource-ledger-persistence`
+3. `frontend-reason-format`
+4. `live-doska-api-contract`
+5. `doska-tasksource-normalization`
+6. `planner-wip-and-statuses`
+7. `usage-window-attribution`
+8. `doska-iso-due-dates`
+9. `web-ui-same-origin-core`
+10. `system-diagnostics-honest`
+11. `plan-history-append-only`
+12. `ui-live-observability`
+13. `usage-report-backend-aggregation`
+14. `handoff-contract` (источник — стабильный ADR 0002; правки handoff больше не требуют review)
+15. `planner-honest-budget-and-units`
+16. `doska-truncation-explicit`
+17. `ledger-derived-usage-migrations`
+18. `ledger-backup-rotation`
+19. `auth-401-502-split`
 
 1. Изменил архитектуру или ADR — `mathc re-evaluate`.
 2. Новое правило — новый claim с verifier и control.

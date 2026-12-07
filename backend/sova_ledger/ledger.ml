@@ -10,13 +10,29 @@ let default_policy =
     default_token_p80 = 12000.0;
   }
 
-let default =
-  { version = 1; windows = []; usage_events = []; policy = default_policy }
+let current_version = 2
 
-let remaining_tokens window =
-  window.capacity_tokens -. Option.value ~default:0.0 window.used_tokens
+let default =
+  { version = current_version; windows = []; usage_events = []; policy = default_policy }
+
+let remaining_tokens ~(events : usage_event list) (window : resource_window) =
+  window.capacity_tokens -. Sova_domain.Plan.window_used_tokens window events
 
 let total_tokens event = event.input_tokens +. event.output_tokens
+
+(* Явные правила миграции (gap-анализ 2): v1 хранил used_tokens в окнах и
+   терял его при парсинге v2-типов — это допустимо, потому что в v1 факт и
+   число писались одной операцией и всегда согласованы. Более новый файл,
+   чем знает Sova, — ошибка, а не тихая попытка разобрать. *)
+let migrate (ledger : ledger) : (ledger, string) result =
+  match ledger.version with
+  | 1 -> Ok { ledger with version = current_version }
+  | 2 -> Ok ledger
+  | version ->
+      Error
+        (Printf.sprintf
+           "ledger версии %d новее Sova (поддерживается до v%d) — обнови Sova"
+           version current_version)
 
 let overlaps a b = a.starts_at < b.ends_at && b.starts_at < a.ends_at
 
@@ -38,10 +54,6 @@ let validate_policy policy =
 let add_window (ledger : Sova_domain.Types.ledger) (window : resource_window) : (Sova_domain.Types.ledger, string) result =
   if window.starts_at >= window.ends_at then Error "Окно: starts_at должен быть раньше ends_at"
   else if window.capacity_tokens < 0.0 then Error "Окно: capacity_tokens не может быть отрицательным"
-  else if Option.value ~default:0.0 window.used_tokens < 0.0 then
-    Error "Окно: used_tokens не может быть отрицательным"
-  else if Option.value ~default:0.0 window.used_tokens > window.capacity_tokens then
-    Error "Окно: used_tokens не может превышать capacity_tokens"
   else if List.exists (fun (item : resource_window) -> String.equal item.id window.id) (windows_of ledger) then
     Error (Printf.sprintf "Окно с id %s уже существует" window.id)
   else if
@@ -97,25 +109,10 @@ let record_usage (ledger : Sova_domain.Types.ledger) (event : usage_event) : (So
   else if List.exists (fun (item : usage_event) -> String.equal item.id event.id) (usage_events_of ledger) then
     Error (Printf.sprintf "UsageEvent с id %s уже существует" event.id)
   else
-    let* window = matching_window ledger event in
-    let extra = total_tokens event in
-    let updated =
-      List.map
-        (fun (item : resource_window) ->
-          if String.equal item.id window.id then
-            {
-              item with
-              used_tokens = Some (Option.value ~default:0.0 item.used_tokens +. extra);
-            }
-          else item)
-        (windows_of ledger)
-    in
-    Ok
-      {
-        ledger with
-        windows = updated;
-        usage_events = event :: (usage_events_of ledger);
-      }
+    let* _window = matching_window ledger event in
+    (* Инвариант 4: факт добавляется, окно не мутируется — расход всегда
+       пересчитывается из usage_events. *)
+    Ok { ledger with usage_events = event :: (usage_events_of ledger) }
 
 let set_policy (ledger : Sova_domain.Types.ledger) (policy : policy) : (Sova_domain.Types.ledger, string) result =
   let* () = validate_policy policy in

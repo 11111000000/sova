@@ -2,7 +2,7 @@ open Sova_domain.Types
 
 let now = 1764859200.0
 
-let window ?(id = "w1") ?(provider = "openai") ?(starts = now -. 3600.0) ?(ends = now +. 3600.0) ?(used = None) () =
+let window ?(id = "w1") ?(provider = "openai") ?(starts = now -. 3600.0) ?(ends = now +. 3600.0) () =
   {
     id;
     provider;
@@ -10,7 +10,6 @@ let window ?(id = "w1") ?(provider = "openai") ?(starts = now -. 3600.0) ?(ends 
     starts_at = starts;
     ends_at = ends;
     capacity_tokens = 10000.0;
-    used_tokens = used;
   }
 
 let usage ?(id = "u1") ?(window_id = None) ?(started = now -. 600.0) ?(ended = now -. 300.0) () =
@@ -29,7 +28,7 @@ let usage ?(id = "u1") ?(window_id = None) ?(started = now -. 600.0) ?(ended = n
 
 let ledger ?(windows = [window ()]) ?(events = []) () =
   {
-    version = 1;
+    version = 2;
     windows;
     usage_events = events;
     policy = {
@@ -45,7 +44,7 @@ let tests =
     ( "burn rate считается по прошедшему времени активного окна",
       `Quick,
       fun () ->
-        let ledger = ledger ~events:[usage ()] ~windows:[window ~used:(Some 400.0) ()] () in
+        let ledger = ledger ~events:[usage ()] ~windows:[window ()] () in
         match Sova_ledger.Report.report ~now ledger with
         | report -> (
             match report.windows with
@@ -72,7 +71,7 @@ let tests =
     ( "прогноз исчерпания считается от положительного расхода",
       `Quick,
       fun () ->
-        let ledger = ledger ~events:[usage ()] ~windows:[window ~used:(Some 400.0) ()] () in
+        let ledger = ledger ~events:[usage ()] ~windows:[window ()] () in
         match Sova_ledger.Report.report ~now ledger with
         | report -> (
             match report.windows with

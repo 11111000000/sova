@@ -27,20 +27,10 @@ type report = {
 
 let recent_limit = 20
 
-(* Событие принадлежит окну, если оно явно на него ссылается, либо ссылается
-   на None и попадает в окно по провайдеру и времени — так же, как при записи. *)
-let event_in_window (event : usage_event) (window : resource_window) =
-  match event.window_id with
-  | Some id -> String.equal id window.id
-  | None ->
-      String.equal event.provider window.provider
-      && event.started_at >= window.starts_at
-      && event.ended_at <= window.ends_at
-
 let window_report ~now (window : resource_window) (events : usage_event list) =
-  let used = Option.value ~default:0.0 window.used_tokens in
+  let used = Sova_domain.Plan.window_used_tokens window events in
   let remaining = window.capacity_tokens -. used in
-  let matched = List.filter (fun event -> event_in_window event window) events in
+  let matched = List.filter (fun event -> Sova_domain.Plan.usage_in_window event window) events in
   let started = now >= window.starts_at in
   let elapsed_seconds = if started then Float.max 0.0 (Float.min now window.ends_at) -. window.starts_at else 0.0 in
   let burn =

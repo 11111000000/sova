@@ -27,22 +27,32 @@ let bearer_token request =
       | _ -> None)
   | None -> None
 
+(* 401 и 502 — разные истины: «токен отвергнут» и «источник недоступен».
+   Сначала probe живости, потом валидация токена; смешение этих состояний
+   заставляло бы пользователя «перелогиниваться» при лежащем Doska. *)
 let require_doska_user handler request =
   match bearer_token request with
   | None ->
       respond (`Assoc [ ("error", `String "вход через Mattermost не выполнен") ])
   | Some token -> (
-      let* outcome =
-        Sova_doska.Client.list_tasks ~base_url:(base_url ()) ~token
-      in
-      match outcome with
-      | Ok _ -> handler request
-      | Error _ ->
-          respond
-            (`Assoc
-              [
-                ( "error",
-                  `String "токен Doska не принят: войдите через Mattermost заново" );
-              ]))
+      let base_url = base_url () in
+      let* probe = Sova_doska.Client.probe ~base_url in
+      if not probe.Sova_doska.Client.reachable then
+        respond ~status:`Bad_Gateway
+          (`Assoc
+            [
+              ("error", `String ("Doska недоступен: " ^ probe.Sova_doska.Client.detail));
+            ])
+      else
+        let* outcome = Sova_doska.Client.list_tasks ~base_url ~token in
+        match outcome with
+        | Ok _ -> handler request
+        | Error _ ->
+            respond
+              (`Assoc
+                [
+                  ( "error",
+                    `String "токен Doska не принят: войдите через Mattermost заново" );
+                ]))
 
 let token request = bearer_token request

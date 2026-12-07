@@ -18,7 +18,7 @@ let respond_error message =
 
 let ledger _request =
   match Sova_ledger.Store.load (Sova_ledger.Store.default_path ()) with
-  | Ok ledger -> respond (Sova_ledger.Json.ledger_to_json ledger)
+  | Ok ledger -> respond (Sova_ledger.Json.ledger_view_to_json ledger)
   | Error message -> respond ~status:`Internal_Server_Error (error_json message)
 
 let usage_report _request =
@@ -41,7 +41,7 @@ let add_window request =
             Sova_ledger.Store.update path ~callback:(fun ledger ->
                 match Sova_ledger.Ledger.add_window ledger window with
                 | Error error -> Error error
-                | Ok next -> Ok (next, Sova_ledger.Json.window_to_json window))
+                | Ok next -> Ok (next, Sova_ledger.Json.window_view_to_json ~events:[] window))
           in
           match outcome with
           | Ok json -> respond json

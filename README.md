@@ -66,6 +66,11 @@ sh scripts/check_web_wiring.sh
 SOVA_LEDGER_PATH=/path/to/resource-ledger.json sova serve
 ```
 
+Ledger — схема v2: `used_tokens` выводится из usage facts, окно числом не
+владеет. Файлы v1 мигрируются автоматически при загрузке; файл новее
+поддерживаемой версии — явная ошибка. Перед каждой перезаписью копия
+уходит в `backups/` рядом с ledger (хранятся последние 10).
+
 Основные endpoints:
 
 - `GET /api/v1/system/diagnostics` — здоровье системы (без auth)

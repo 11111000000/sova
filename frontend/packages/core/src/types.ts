@@ -9,6 +9,7 @@ export interface PlannedTask {
   score: number;
   token_p50: number;
   token_p80: number;
+  agent_hours_p80: number | null;
   due_at: number | null;
   reason_codes: string[];
 }
@@ -18,6 +19,8 @@ export interface DeferredTask {
   reason: string;
 }
 
+export type PlanBoundKind = "conservative_upper_bound";
+
 export interface PlanVersion {
   id: string;
   created_at: number;
@@ -25,6 +28,11 @@ export interface PlanVersion {
   selected_tasks: PlannedTask[];
   deferred_tasks: DeferredTask[];
   explanation: string;
+  tokens_bound: number;
+  agent_hours_bound: number | null;
+  bound_kind: PlanBoundKind;
+  protected_demand_p80: number;
+  degraded: string[];
 }
 
 export type WindowKind = "five_hour" | "weekly" | "manual";
@@ -48,7 +56,7 @@ export interface ResourcePolicy {
 }
 
 export interface ResourceLedger {
-  version: 1;
+  version: number;
   windows: ResourceWindow[];
   usage_events: unknown[];
   policy: ResourcePolicy;
@@ -74,13 +82,16 @@ export interface DoskaTask {
   due_at: number | null;
   token_p50: number | null;
   token_p80: number | null;
+  agent_hours_p50: number | null;
+  agent_hours_p80: number | null;
   assignee_id: string | null;
 }
 
 export interface DoskaTasksResponse {
   source: string;
   count: number;
-  counts: Record<TaskStatus, number>;
+  truncated: boolean;
+  counts: Partial<Record<TaskStatus, number>>;
   items: DoskaTask[];
 }
 
