@@ -8,6 +8,11 @@
 
 ### Ф1. Формализация модели
 
+Дизайн зафиксирован в ADR 0006 (`docs/adr/0006-phase-1-formalization-design.md`):
+двухвалютная модель без фальшивого курса, честная бюджетная граница
+(conservative upper bound), TTL-проекции с явным усечением, `used_tokens`
+как вывод из фактов, SQLite DDL за флагом.
+
 - provenance оценок: `observation | estimate | default`;
 - проекции задач с TTL и `snapshot_hash`;
 - инварианты 1–4 из ADR 0005 в тестах;
