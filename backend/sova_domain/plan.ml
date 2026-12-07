@@ -15,6 +15,25 @@ let estimate policy (task : task_projection) =
   let p80 = match task.token_p80 with Some x -> x | None -> policy.default_token_p80 in
   (p50, p80)
 
+(* Событие принадлежит окну так же, как при записи: явная ссылка или
+   совпадение провайдера с вложенностью времени. Логика живёт в домене,
+   потому что это правило модели, а не хранилища. *)
+let usage_in_window (event : usage_event) (window : resource_window) =
+  match event.window_id with
+  | Some id -> String.equal id window.id
+  | None ->
+      String.equal event.provider window.provider
+      && event.started_at >= window.starts_at
+      && event.ended_at <= window.ends_at
+
+let event_tokens (event : usage_event) = event.input_tokens +. event.output_tokens
+
+(* Инвариант 4: расход окна — вывод из фактов, а не сохранённое число. *)
+let window_used_tokens (window : resource_window) (events : usage_event list) =
+  events
+  |> List.filter (fun event -> usage_in_window event window)
+  |> List.fold_left (fun total event -> total +. event_tokens event) 0.0
+
 let compare_float_option a b =
   match (a, b) with
   | None, None -> 0
@@ -42,7 +61,18 @@ let next_plan_id now =
   incr plan_sequence;
   Printf.sprintf "plan_%.0f_%d" now !plan_sequence
 
-let build_advisory_plan ~(tasks : task_projection list) ~(windows : resource_window list) ~(policy : policy) ~now =
+let sum_options values =
+  List.fold_left
+    (fun total value ->
+      match (total, value) with
+      | Some acc, Some x -> Some (acc +. x)
+      | _ -> None)
+    (Some 0.0)
+    values
+
+let build_advisory_plan ~(tasks : task_projection list)
+    ~(windows : resource_window list) ~(usage_events : usage_event list)
+    ~(policy : policy) ~now ~(degraded : string list) =
   let candidates =
     tasks |> List.filter is_open
     |> List.map (fun (task : task_projection) ->
@@ -57,6 +87,7 @@ let build_advisory_plan ~(tasks : task_projection list) ~(windows : resource_win
              score;
              token_p50;
              token_p80;
+             agent_hours_p80 = task.agent_hours_p80;
              due_at = task.due_at;
              reason_codes = extra_reasons;
            })
@@ -70,7 +101,7 @@ let build_advisory_plan ~(tasks : task_projection list) ~(windows : resource_win
   let window_capacity index =
     match List.nth_opt usable_windows index with
     | None -> 0.0
-    | Some window -> window.capacity_tokens -. Option.value ~default:0.0 window.used_tokens
+    | Some window -> window.capacity_tokens -. window_used_tokens window usage_events
   in
   let selected = ref [] in
   let deferred = ref [] in
@@ -78,6 +109,10 @@ let build_advisory_plan ~(tasks : task_projection list) ~(windows : resource_win
   let remaining =
     ref (if usable_windows = [] then 0.0 else window_capacity 0)
   in
+  (* Раскладка осознанно жадная (ADR 0006): задачи идут по убыванию score,
+     не поместившаяся задача откладывается, а меньшие продолжают заполнять
+     окно. Это может оставить окно недозаполненным против глобального
+     оптимума — принятый trade-off advisory-плана, а не случайность. *)
   List.iter
     (fun task ->
       (* WIP-лимит человек задал политикой; его нарушение — не совет, а ошибка планировщика. *)
@@ -111,6 +146,22 @@ let build_advisory_plan ~(tasks : task_projection list) ~(windows : resource_win
       end)
     candidates;
   let selected_tasks = List.rev !selected in
+  let tokens_bound =
+    List.fold_left (fun total task -> total +. task.token_p80) 0.0 selected_tasks
+  in
+  let agent_hours_bound = sum_options (List.map (fun task -> task.agent_hours_p80) selected_tasks) in
+  let protected_demand_p80 =
+    candidates
+    |> List.filter (fun task -> task.priority = P0 || task.priority = P1)
+    |> List.fold_left (fun total task -> total +. task.token_p80) 0.0
+  in
+  let reserve_note =
+    if protected_demand_p80 > 0.0 && policy.protected_tokens < protected_demand_p80 then
+      Printf.sprintf
+        " Защищённый резерв (%.0f) меньше спроса P0/P1 (%.0f) — человек должен пересмотреть политику."
+        policy.protected_tokens protected_demand_p80
+    else ""
+  in
   let explanation =
     if candidates = [] then "Нет открытых задач для планирования."
     else if usable_windows = [] then
@@ -118,7 +169,9 @@ let build_advisory_plan ~(tasks : task_projection list) ~(windows : resource_win
     else if selected_tasks = [] then
       "Задачи отложены: не хватает токенов или сработал защищённый резерв."
     else
-      "Задачи отсортированы по приоритету, сроку и доступному токенному бюджету; P2/P3 не расходуют защищённый резерв."
+      Printf.sprintf
+        "Задачи отсортированы по приоритету, сроку и доступному токенному бюджету; P2/P3 не расходуют защищённый резерв. Бюджет — консервативная верхняя граница (Σ p80), не p80 суммы.%s"
+        reserve_note
   in
   {
     id = next_plan_id now;
@@ -126,4 +179,9 @@ let build_advisory_plan ~(tasks : task_projection list) ~(windows : resource_win
     selected_tasks;
     deferred_tasks = List.rev !deferred;
     explanation;
+    tokens_bound;
+    agent_hours_bound;
+    bound_kind = Conservative_upper_bound;
+    protected_demand_p80;
+    degraded;
   }

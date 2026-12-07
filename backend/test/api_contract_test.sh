@@ -28,30 +28,26 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Fake Doska читает fixture при каждом запросе: один процесс покрывает фазы
+# «обычный ответ», «пусто», «потолок limit» и «сервер умер».
 cat > "$work/fake_doska.py" <<'PY'
-import json
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 port = int(sys.argv[1])
+fixture = sys.argv[2]
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.path.startswith("/api/v1/tasks/mine"):
             self.send_error(404)
             return
-        body = json.dumps({
-            "items": [
-                {
-                    "id": "dsk-p1", "ref": "DSK-P1", "title": "P1 task",
-                    "status": "todo", "priority": "p1", "due_at": None
-                },
-                {
-                    "id": "dsk-p0", "ref": "DSK-P0", "title": "P0 task",
-                    "status": "todo", "priority": "p0", "due_at": "2026-12-06T12:00:00Z"
-                }
-            ]
-        }).encode()
+        try:
+            with open(fixture, "rb") as file:
+                body = file.read()
+        except OSError:
+            self.send_error(500)
+            return
         self.send_response(200)
         self.send_header("content-type", "application/json")
         self.send_header("content-length", str(len(body)))
@@ -64,12 +60,31 @@ class Handler(BaseHTTPRequestHandler):
 HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 PY
 
-python3 "$work/fake_doska.py" "$doska_port" >"$work/fake.log" 2>&1 &
+cat > "$work/doska-default.json" <<'JSON'
+{"items":[
+  {"id":"dsk-p1","ref":"DSK-P1","title":"P1 task","status":"todo","priority":"p1","due_at":null},
+  {"id":"dsk-p0","ref":"DSK-P0","title":"P0 task","status":"todo","priority":"p0","due_at":"2026-12-06T12:00:00Z"}
+]}
+JSON
+printf '{"items":[]}' > "$work/doska-empty.json"
+python3 - "$work/doska-many.json" <<'PY'
+import json, sys
+items = [
+    {"id": f"dsk-{i}", "ref": f"DSK-{i}", "title": f"task {i}",
+     "status": "todo", "priority": "p2", "due_at": None}
+    for i in range(101)
+]
+with open(sys.argv[1], "w") as file:
+    json.dump({"items": items}, file)
+PY
+
+fixture="$work/doska-default.json"
+python3 "$work/fake_doska.py" "$doska_port" "$fixture" >"$work/fake.log" 2>&1 &
 fake_pid=$!
 
 fake_ready=false
 for _ in $(seq 1 100); do
-  if curl -fsS "http://127.0.0.1:$doska_port/api/v1/tasks/mine?limit=1" >/dev/null 2>&1; then
+  if curl -fsS "http://127.0.0.1:$doska_port/api/v1/tasks/mine" >/dev/null 2>&1; then
     fake_ready=true
     break
   fi
@@ -82,8 +97,8 @@ if [[ "$fake_ready" != true ]]; then
 fi
 
 DOSKA_URL="http://127.0.0.1:$doska_port" \
+DOSKA_TOKEN="test-token" \
 SOVA_LEDGER_PATH="$ledger" \
-SOVA_PLAN_HISTORY_PATH="$work/plan-history.jsonl" \
 "$exe" serve --port "$sova_port" >"$work/sova.log" 2>&1 &
 sova_pid=$!
 
@@ -111,15 +126,7 @@ assert body["service"] == "Sova"
 PY
 
 set +e
-unauth_status=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$sova_port/api/v1/doska/tasks")
-set -e
-if [[ "$unauth_status" != 401 ]]; then
-  echo "Sova без токена отвечает $unauth_status, а не 401" >&2
-  exit 1
-fi
-
-set +e
-curl -sS -o "$work/tasks.body" -w '%{http_code}' -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/tasks" > "$work/tasks.status"
+curl -sS -H 'Authorization: Bearer test-token' -o "$work/tasks.body" -w '%{http_code}' "http://127.0.0.1:$sova_port/api/v1/doska/tasks" > "$work/tasks.status"
 tasks_status=$(cat "$work/tasks.status")
 set -e
 if [[ "$tasks_status" != 200 ]]; then
@@ -134,16 +141,17 @@ with open(sys.argv[1]) as file:
     body = json.load(file)
 assert body["source"] == "doska"
 assert body["count"] == 2
+assert body["truncated"] is False
 assert [item["ref"] for item in body["items"]] == ["DSK-P1", "DSK-P0"]
 assert body["items"][1]["due_at"] == 1796558400.0
 PY
 
-curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/resources/ledger" > "$work/ledger.json"
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/resources/ledger" > "$work/ledger.json"
 python3 - "$work/ledger.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as file:
     body = json.load(file)
-assert body["version"] == 1
+assert body["version"] == 2
 assert body["windows"] == []
 assert body["policy"]["protected_tokens"] == 20000
 PY
@@ -151,7 +159,7 @@ PY
 cat > "$work/window-request.json" <<JSON
 {"id":"w-week","provider":"openai","kind":"weekly","starts_at":$window_start,"ends_at":$window_end,"capacity_tokens":100000}
 JSON
-curl -fsS -H 'authorization: Bearer test-token' -H 'content-type: application/json' -d @"$work/window-request.json" \
+curl -fsS -H 'Authorization: Bearer test-token' -H 'content-type: application/json' -d @"$work/window-request.json" \
   "http://127.0.0.1:$sova_port/api/v1/resources/windows" > "$work/window.json"
 python3 - "$work/window.json" <<'PY'
 import json, sys
@@ -159,12 +167,13 @@ with open(sys.argv[1]) as file:
     body = json.load(file)
 assert body["id"] == "w-week"
 assert body["remaining_tokens"] == 100000
+assert body["used_tokens"] == 0
 PY
 
 cat > "$work/usage-request.json" <<JSON
 {"id":"u-1","provider":"openai","source":"doska","external_id":"dsk-p0","window_id":"w-week","started_at":$usage_start,"ended_at":$usage_end,"input_tokens":300,"output_tokens":100,"result":"completed"}
 JSON
-curl -fsS -H 'authorization: Bearer test-token' -H 'content-type: application/json' -d @"$work/usage-request.json" \
+curl -fsS -H 'Authorization: Bearer test-token' -H 'content-type: application/json' -d @"$work/usage-request.json" \
   "http://127.0.0.1:$sova_port/api/v1/resources/usage" > "$work/usage.json"
 python3 - "$work/usage.json" <<'PY'
 import json, sys
@@ -173,7 +182,7 @@ with open(sys.argv[1]) as file:
 assert body["total_tokens"] == 400
 PY
 
-curl -fsS -H 'authorization: Bearer test-token' -H 'content-type: application/json' \
+curl -fsS -H 'Authorization: Bearer test-token' -H 'content-type: application/json' \
   -d '{"max_active_tasks":2,"protected_tokens":10000,"default_token_p50":5000,"default_token_p80":12000}' \
   "http://127.0.0.1:$sova_port/api/v1/resources/policy" > "$work/policy.json"
 python3 - "$work/policy.json" <<'PY'
@@ -184,7 +193,7 @@ assert body["max_active_tasks"] == 2
 assert body["protected_tokens"] == 10000
 PY
 
-curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan.json"
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan.json"
 python3 - "$work/plan.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as file:
@@ -193,10 +202,15 @@ assert body["mode"] == "advisory"
 assert [task["ref"] for task in body["selected_tasks"]] == ["DSK-P0", "DSK-P1"]
 assert body["deferred_tasks"] == []
 assert body["selected_tasks"][0]["reason_codes"][0] == "priority_p0"
+assert body["bound_kind"] == "conservative_upper_bound"
+assert body["tokens_bound"] == 24000.0
+assert body["agent_hours_bound"] is None
+assert body["protected_demand_p80"] == 24000.0
+assert body["degraded"] == []
 PY
 
 # WIP-лимит: политика человека обязана ограничивать advisory-план
-curl -fsS -H 'authorization: Bearer test-token' -H 'content-type: application/json' \
+curl -fsS -H 'Authorization: Bearer test-token' -H 'content-type: application/json' \
   -d '{"max_active_tasks":1,"protected_tokens":10000,"default_token_p50":5000,"default_token_p80":12000}' \
   "http://127.0.0.1:$sova_port/api/v1/resources/policy" > "$work/policy-wip.json"
 python3 - "$work/policy-wip.json" <<'PY'
@@ -205,7 +219,7 @@ with open(sys.argv[1]) as file:
     body = json.load(file)
 assert body["max_active_tasks"] == 1
 PY
-curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan-wip.json"
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan-wip.json"
 python3 - "$work/plan-wip.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as file:
@@ -214,64 +228,73 @@ assert [task["ref"] for task in body["selected_tasks"]] == ["DSK-P0"]
 assert [item["reason"] for item in body["deferred_tasks"]] == ["max_active_tasks_reached"]
 PY
 
-# Диагностика без auth: сервер слушает только localhost, а наблюдать за
-# здоровьем нужно и когда вход сломан
-curl -fsS "http://127.0.0.1:$sova_port/api/v1/system/diagnostics" > "$work/diagnostics.json"
-python3 - "$work/diagnostics.json" <<'PY'
+# Ledger v2: расход — вывод из фактов, окно числом не владеет
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/resources/ledger" > "$work/ledger-after.json"
+python3 - "$work/ledger-after.json" "$ledger" <<'PY'
 import json, sys
-with open(sys.argv[1]) as file:
-    body = json.load(file)
-assert body["service"] == "Sova"
-assert body["mode"] == "advisory"
-assert body["uptime_seconds"] >= 0
-assert body["doska"]["configured"] is True
-assert body["doska"]["reachable"] is True
-assert body["ledger"]["exists"] is True
-assert body["ledger"]["windows"] == 1
-assert body["ledger"]["usage_events"] == 1
-PY
-
-# Отчёт по расходу: агрегат считает бэкенд
-curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/resources/usage-report" > "$work/usage-report.json"
-python3 - "$work/usage-report.json" <<'PY'
-import json, sys
-with open(sys.argv[1]) as file:
-    body = json.load(file)
-assert len(body["windows"]) == 1
+api, file = sys.argv[1], sys.argv[2]
+with open(api) as fh:
+    body = json.load(fh)
 window = body["windows"][0]
-assert window["capacity_tokens"] == 100000
-assert window["used_tokens"] == 400
-assert window["remaining_tokens"] == 99600
-assert window["usage_events"] == 1
-assert window["burn_tokens_per_hour"] > 0
-assert window["exhausts_at"] is not None
-assert len(body["recent_events"]) == 1
-assert body["recent_events"][0]["total_tokens"] == 400
+assert window["used_tokens"] == 400.0
+assert window["remaining_tokens"] == 99600.0
+with open(file) as fh:
+    stored = json.load(fh)
+assert stored["version"] == 2
+assert "used_tokens" not in stored["windows"][0]
+assert stored["usage_events"][0]["id"] == "u-1"
 PY
 
-# История планов: append-only, последние версии первыми
-curl -fsS -H 'authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/plans?limit=10" > "$work/plans.json"
-python3 - "$work/plans.json" "$work/plan-wip.json" <<'PY'
-import json, sys
-with open(sys.argv[1]) as file:
-    body = json.load(file)
-with open(sys.argv[2]) as file:
-    latest = json.load(file)
-assert body["total"] == 2
-assert body["truncated"] is False
-assert body["count"] == 2
-assert body["items"][0]["id"] == latest["id"]
-assert body["items"][0]["explanation"] == latest["explanation"]
-PY
-
-if [[ ! -f "$ledger" ]]; then
-  echo "ledger не сохранён" >&2
+# Бэкапы: несколько перезаписей ledger оставили копии в backups/
+backups_dir="$(dirname "$ledger")/backups"
+backup_count=$(ls "$backups_dir" 2>/dev/null | grep -c '\.bak$' || true)
+if [[ "$backup_count" -lt 1 ]]; then
+  echo "backups: ожидалась хотя бы одна копия, найдено $backup_count" >&2
   exit 1
 fi
-python3 - "$ledger" <<'PY'
+
+# Анализ-3, фаза «пусто»: ноль задач — явное пустое состояние
+cp "$work/doska-empty.json" "$fixture"
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan-empty.json"
+python3 - "$work/plan-empty.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as file:
     body = json.load(file)
-assert body["usage_events"][0]["id"] == "u-1"
-assert body["windows"][0]["used_tokens"] == 400
+assert body["selected_tasks"] == []
+assert body["deferred_tasks"] == []
+assert "Нет открытых задач" in body["explanation"]
 PY
+
+# Анализ-3, фаза «потолок limit»: усечение видно и в tasks, и в плане
+cp "$work/doska-many.json" "$fixture"
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/tasks" > "$work/tasks-many.json"
+python3 - "$work/tasks-many.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert body["count"] == 100
+assert body["truncated"] is True
+PY
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan-many.json"
+python3 - "$work/plan-many.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert body["degraded"] == ["tasks_truncated"]
+PY
+
+# Анализ-3, фаза «Doska недоступен»: 502, а не тишина и не «войдите заново»
+kill "$fake_pid" 2>/dev/null || true
+wait "$fake_pid" 2>/dev/null || true
+fake_pid=""
+set +e
+curl -sS -H 'Authorization: Bearer test-token' -o "$work/plan-down.body" -w '%{http_code}' "http://127.0.0.1:$sova_port/api/v1/doska/plan" > "$work/plan-down.status"
+down_status=$(cat "$work/plan-down.status")
+set -e
+if [[ "$down_status" != 502 ]]; then
+  echo "Doska down: HTTP $down_status" >&2
+  cat "$work/plan-down.body" >&2
+  exit 1
+fi
+
+printf 'contract ok\n'

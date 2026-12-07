@@ -62,8 +62,9 @@ let parse_window json =
   let* starts_at = float_field json "starts_at" in
   let* ends_at = float_field json "ends_at" in
   let* capacity_tokens = float_field json "capacity_tokens" in
-  let* used_tokens = optional_float_field json "used_tokens" in
-  Ok { id; provider; kind; starts_at; ends_at; capacity_tokens; used_tokens }
+  (* v1 хранил used_tokens в окнах; v2 выводит его из usage_events,
+     поэтому старое поле молча игнорируется при чтении. *)
+  Ok { id; provider; kind; starts_at; ends_at; capacity_tokens }
 
 let parse_usage json =
   let open Result in
@@ -101,9 +102,11 @@ let parse_ledger json =
   let open Result in
   let* version =
     match member "version" json with
-    | `Int value when value = 1 -> Ok 1
+    | `Int value when value = 1 || value = 2 -> Ok value
     | `Null -> Ok 1
-    | _ -> Error "version: поддерживается только ledger v1"
+    | `Int value ->
+        Error (Printf.sprintf "version: ledger v%d новее Sova — обнови Sova" value)
+    | _ -> Error "version: ожидалось число"
   in
   let* window_items = array_field json "windows" in
   let* windows = fold_results parse_window window_items in
@@ -127,6 +130,7 @@ let policy_to_json (policy : policy) : Yojson.Safe.t =
       ("default_token_p80", `Float policy.default_token_p80);
     ]
 
+(* Форма хранения v2: окно не владеет расходом — used/remaining не пишутся. *)
 let window_to_json (window : resource_window) : Yojson.Safe.t =
   `Assoc
     [
@@ -136,9 +140,20 @@ let window_to_json (window : resource_window) : Yojson.Safe.t =
       ("starts_at", `Float window.starts_at);
       ("ends_at", `Float window.ends_at);
       ("capacity_tokens", `Float window.capacity_tokens);
-      ("used_tokens", optional_float window.used_tokens);
-      ("remaining_tokens", `Float (Ledger.remaining_tokens window));
     ]
+
+(* API-вид: расход выводится из фактов на лету — UI видит used/remaining. *)
+let window_view_to_json ~(events : usage_event list) (window : resource_window) :
+  Yojson.Safe.t =
+  let used = Sova_domain.Plan.window_used_tokens window events in
+  window_to_json window
+  |> fun (assoc : Yojson.Safe.t) ->
+  (match assoc with
+  | `Assoc fields -> `Assoc (fields @ [
+      ("used_tokens", `Float used);
+      ("remaining_tokens", `Float (window.capacity_tokens -. used));
+    ])
+  | other -> other)
 
 let usage_to_json (usage : usage_event) : Yojson.Safe.t =
   `Assoc
@@ -164,6 +179,14 @@ let ledger_to_json (ledger : ledger) : Yojson.Safe.t =
       ("usage_events", `List (List.map usage_to_json ledger.usage_events));
       ("policy", policy_to_json ledger.policy);
     ]
+
+let ledger_view_to_json (ledger : ledger) : Yojson.Safe.t =
+  let windows =
+    List.map (window_view_to_json ~events:ledger.usage_events) ledger.windows
+  in
+  match ledger_to_json ledger with
+  | `Assoc fields -> `Assoc (fields @ [ ("windows", `List windows) ])
+  | other -> other
 
 let usage_report_window_to_json (window : Report.window_report) : Yojson.Safe.t =
   `Assoc

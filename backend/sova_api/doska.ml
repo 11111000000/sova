@@ -34,14 +34,32 @@ let tasks : Dream.handler =
       | Ok token ->
           let* outcome = Sova_doska.Client.list_tasks ~base_url ~token in
           match outcome with
-          | Ok tasks ->
+          | Ok page ->
+              let tasks = page.Sova_doska.Client.tasks in
+              let status_count status =
+                List.length (List.filter (fun (task : Sova_domain.Types.task_projection) -> task.status = status) tasks)
+              in
+              let counts =
+                [
+                  Sova_domain.Types.Backlog, "backlog";
+                  Todo, "todo";
+                  In_progress, "in_progress";
+                  Blocked, "blocked";
+                  Needs_input, "needs_input";
+                  In_review, "in_review";
+                  Done, "done";
+                  Cancelled, "cancelled";
+                ]
+                |> List.map (fun (status, name) -> (name, `Int (status_count status)))
+              in
               respond
                 (`Assoc
                   [
                     ("source", `String "doska");
                     ("count", `Int (List.length tasks));
-                    ( "items",
-                      `List (List.map Plan.task_projection_to_json tasks) );
+                    ("truncated", `Bool page.Sova_doska.Client.truncated);
+                    ("counts", `Assoc counts);
+                    ("items", `List (List.map Plan.task_projection_to_json tasks));
                   ])
           | Error message ->
               respond ~status:`Bad_Gateway (error_json ("Doska недоступен: " ^ message))
@@ -60,18 +78,25 @@ let plan : Dream.handler =
           match outcome with
           | Error message ->
               respond ~status:`Bad_Gateway (error_json ("Doska недоступен: " ^ message))
-          | Ok tasks -> (
+          | Ok page -> (
               match Sova_ledger.Store.load (Sova_ledger.Store.default_path ()) with
               | Error message ->
                   respond ~status:`Internal_Server_Error
                     (error_json ("ledger недоступен: " ^ message))
               | Ok ledger ->
+                  (* Усечение источника — деградация плана, а не тайна:
+                     флаг идёт в PlanVersion и виден в UI. *)
+                  let degraded =
+                    if page.Sova_doska.Client.truncated then [ "tasks_truncated" ] else []
+                  in
                   let plan =
                     Sova_domain.Plan.build_advisory_plan
-                      ~tasks
+                      ~tasks:page.Sova_doska.Client.tasks
                       ~windows:ledger.windows
+                      ~usage_events:ledger.usage_events
                       ~policy:ledger.policy
                       ~now:(Unix.gettimeofday ())
+                      ~degraded
                   in
                   let plan_json = Plan.plan_to_json plan in
                   (* История — best effort: отказ записи не отменяет совет,

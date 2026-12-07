@@ -44,6 +44,8 @@ let task json =
   let* due_at = Json.optional_float_field json "due_at" in
   let* token_p50 = Json.optional_float_field json "token_p50" in
   let* token_p80 = Json.optional_float_field json "token_p80" in
+  let* agent_hours_p50 = Json.optional_float_field json "agent_hours_p50" in
+  let* agent_hours_p80 = Json.optional_float_field json "agent_hours_p80" in
   let* assignee_id = Json.optional_string_field json "assignee_id" in
   Ok
     {
@@ -56,6 +58,8 @@ let task json =
       due_at;
       token_p50;
       token_p80;
+      agent_hours_p50;
+      agent_hours_p80;
       assignee_id;
     }
 
@@ -86,8 +90,7 @@ let window json =
   let* starts_at = Json.float_field json "starts_at" in
   let* ends_at = Json.float_field json "ends_at" in
   let* capacity_tokens = Json.float_field json "capacity_tokens" in
-  let* used_tokens = Json.optional_float_field json "used_tokens" in
-  Ok { id; provider; kind; starts_at; ends_at; capacity_tokens; used_tokens }
+  Ok { id; provider; kind; starts_at; ends_at; capacity_tokens }
 
 let windows json =
   let open Result in
@@ -96,6 +99,19 @@ let windows json =
     (fun outcome item ->
       match (outcome, window item) with
       | Ok windows, Ok window -> Ok (window :: windows)
+      | Error error, _ -> Error error
+      | _, Error error -> Error error)
+    (Ok []) items
+  |> Result.map List.rev
+
+(* Факты расхода нужны планировщику: остаток окна — вывод, а не поле. *)
+let usage_events json =
+  let open Result in
+  let* items = Json.array_field json "usage_events" ~default:[] in
+  List.fold_left
+    (fun outcome item ->
+      match (outcome, Sova_ledger.Json.parse_usage item) with
+      | Ok events, Ok event -> Ok (event :: events)
       | Error error, _ -> Error error
       | _, Error error -> Error error)
     (Ok []) items
@@ -161,6 +177,7 @@ let planned_task_to_json task =
       ("score", `Float task.score);
       ("token_p50", `Float task.token_p50);
       ("token_p80", `Float task.token_p80);
+      ("agent_hours_p80", optional_float_json task.agent_hours_p80);
       ("due_at", optional_float_json task.due_at);
       ("reason_codes", `List (List.map (fun reason -> `String reason) task.reason_codes));
     ]
@@ -184,6 +201,8 @@ let task_projection_to_json (task : Sova_domain.Types.task_projection) =
       ("due_at", optional_float_json task.due_at);
       ("token_p50", optional_float_json task.token_p50);
       ("token_p80", optional_float_json task.token_p80);
+      ("agent_hours_p50", optional_float_json task.agent_hours_p50);
+      ("agent_hours_p80", optional_float_json task.agent_hours_p80);
       ("assignee_id", optional_string task.assignee_id);
     ]
 
@@ -198,6 +217,13 @@ let plan_to_json plan =
       ( "deferred_tasks",
         `List (List.map deferred_task_to_json plan.deferred_tasks) );
       ("explanation", `String plan.explanation);
+      (* Честная бюджетная граница: Σ p80, а не p80 суммы. Две валюты —
+         токены и часы агента — не смешиваются никогда. *)
+      ("tokens_bound", `Float plan.tokens_bound);
+      ("agent_hours_bound", optional_float_json plan.agent_hours_bound);
+      ("bound_kind", `String (Sova_domain.Types.plan_bound_kind_to_string plan.bound_kind));
+      ("protected_demand_p80", `Float plan.protected_demand_p80);
+      ("degraded", `List (List.map (fun flag -> `String flag) plan.degraded));
     ]
 
 let parse_now json =
@@ -212,5 +238,6 @@ let build json =
   let* now = parse_now json in
   let* tasks = tasks json in
   let* windows = windows json in
+  let* usage_events = usage_events json in
   let* policy = policy json in
-  Ok (Sova_domain.Plan.build_advisory_plan ~tasks ~windows ~policy ~now)
+  Ok (Sova_domain.Plan.build_advisory_plan ~tasks ~windows ~usage_events ~policy ~now ~degraded:[])

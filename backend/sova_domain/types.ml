@@ -24,9 +24,15 @@ type task_projection = {
   due_at : float option;
   token_p50 : float option;
   token_p80 : float option;
+  (* Вторая валюта Ф1 (ADR 0006): часы агента. Обязательны с Ф7; пока
+     необязательны — их отсутствие честно означает «данных нет», а не 0. *)
+  agent_hours_p50 : float option;
+  agent_hours_p80 : float option;
   assignee_id : string option;
 }
 
+(* Инвариант 4 ADR 0005: окно не владеет расходом. used_tokens выводится
+   из usage facts при чтении; поле в записи окна отсутствует. *)
 type resource_window = {
   id : string;
   provider : string;
@@ -34,7 +40,6 @@ type resource_window = {
   starts_at : float;
   ends_at : float;
   capacity_tokens : float;
-  used_tokens : float option;
 }
 
 type policy = {
@@ -73,11 +78,16 @@ type planned_task = {
   score : float;
   token_p50 : float;
   token_p80 : float;
+  agent_hours_p80 : float option;
   due_at : float option;
   reason_codes : string list;
 }
 
 type deferred_task = { planned : planned_task; reason : string }
+
+(* Σ p80 ≠ p80 суммы: единственная честная операция над квантилями в Ф1 —
+   консервативная верхняя граница. Вероятностная свёртка — Ф3, после данных. *)
+type plan_bound_kind = Conservative_upper_bound
 
 type plan_version = {
   id : string;
@@ -85,6 +95,13 @@ type plan_version = {
   selected_tasks : planned_task list;
   deferred_tasks : deferred_task list;
   explanation : string;
+  tokens_bound : float;
+  agent_hours_bound : float option;
+  bound_kind : plan_bound_kind;
+  (* Спрос P0/P1, который резерв обязан покрывать: политика остаётся
+     человеческой, но планировщик видит спрос, а не слепую константу. *)
+  protected_demand_p80 : float;
+  degraded : string list;
 }
 
 let source_to_string = function
@@ -113,3 +130,6 @@ let window_kind_to_string = function
   | Five_hour -> "five_hour"
   | Weekly -> "weekly"
   | Manual -> "manual"
+
+let plan_bound_kind_to_string = function
+  | Conservative_upper_bound -> "conservative_upper_bound"

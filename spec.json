@@ -198,7 +198,7 @@
       },
       "owner": "Peter",
       "risk": "medium",
-      "archived": false,
+      "archived": true,
       "risks": [],
       "requirements": [
         { "kind": "verifier", "spec": "sh scripts/check_handoff.sh" }
@@ -459,6 +459,177 @@
       "falsifier": "Burn rate всегда ноль или прогноз выдумывается при нулевом расходе",
       "register": "fact",
       "control": "sed -i 's#Some (used /. elapsed_seconds [*]. 3600[.]0)#Some 0.0#' backend/sova_ledger/report.ml",
+      "waiver": null
+    },
+    {
+      "id": "handoff-contract",
+      "text": "Handoff и основные документы содержат цели, границы, решения, команды и предупреждения для нового агента; источник — стабильная методология ADR 0002, а не волатильный handoff",
+      "scope": [
+        "docs/handoff.md", "docs/philosophy.md", "docs/architecture.md",
+        "scripts/check_handoff.sh"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0002-math-coding.md",
+        "section": null,
+        "digest": "37b639a18d339dfd3e3f62cfc85310364ccf75d2ab767ee61a7966b46863b492",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        { "kind": "verifier", "spec": "sh scripts/check_handoff.sh" }
+      ],
+      "falsifier": "Новый агент теряет naming, advisory-only границу или команды mathc",
+      "register": "fact",
+      "control": "sh scripts/break_handoff.sh",
+      "waiver": null
+    },
+    {
+      "id": "planner-honest-budget-and-units",
+      "text": "PlanVersion несёт tokens_bound и agent_hours_bound с меткой conservative_upper_bound: Σ p80 — верхняя граница, а не p80 суммы; валюты не смешиваются; protected_demand_p80 показывает спрос P0/P1",
+      "scope": [
+        "backend/sova_domain/plan.ml", "backend/sova_domain/types.ml",
+        "backend/test/domain_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0006-phase-1-formalization-design.md",
+        "section": null,
+        "digest": "2933ef814760040322c82b45c6e23edcfe0666f4c474d43bb2f9a8fac0c32a5e",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Квантили складываются как p80 суммы, валюты токенов и часов смешиваются в один скаляр, спрос резерва не виден",
+      "register": "fact",
+      "control": "sed -i 's/List.fold_left (fun total task -> total +. task.token_p80) 0.0 selected_tasks/List.fold_left (fun total _ -> total +. 1.0) 0.0 selected_tasks/' backend/sova_domain/plan.ml",
+      "waiver": null
+    },
+    {
+      "id": "doska-truncation-explicit",
+      "text": "Doska-клиент держит page_limit, помечает и обрезает ответ усечения, API возвращает truncated и counts, план получает degraded tasks_truncated",
+      "scope": [
+        "backend/sova_doska/client.ml", "backend/sova_api/doska.ml",
+        "backend/test/doska_client_test.ml",
+        "backend/test/api_contract_test.sh"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0006-phase-1-formalization-design.md",
+        "section": null,
+        "digest": "2933ef814760040322c82b45c6e23edcfe0666f4c474d43bb2f9a8fac0c32a5e",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Задач больше лимита, но projection молча обрезается: ни truncated, ни degraded, счётчики статусов нулевые",
+      "register": "fact",
+      "control": "sed -i 's/truncated = List.length tasks >= page_limit/truncated = false/' backend/sova_doska/client.ml",
+      "waiver": null
+    },
+    {
+      "id": "ledger-derived-usage-migrations",
+      "text": "Ledger v2: used_tokens выводится из usage facts, record_usage не мутирует окно, v1 мигрирует автоматически, файл из будущего — ошибка",
+      "scope": [
+        "backend/sova_ledger/ledger.ml", "backend/sova_ledger/json.ml",
+        "backend/sova_ledger/store.ml", "backend/sova_ledger/report.ml",
+        "backend/test/ledger_test.ml", "backend/test/report_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0006-phase-1-formalization-design.md",
+        "section": null,
+        "digest": "2933ef814760040322c82b45c6e23edcfe0666f4c474d43bb2f9a8fac0c32a5e",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Расход хранится в окне и расходится с фактами, старая схема ломается молча",
+      "register": "fact",
+      "control": "sed -i 's/total +. event_tokens event/total *. event_tokens event/' backend/sova_domain/plan.ml",
+      "waiver": null
+    },
+    {
+      "id": "ledger-backup-rotation",
+      "text": "Store бэкапит ledger перед каждой перезаписью в backups/ и хранит последние 10 копий",
+      "scope": [
+        "backend/sova_ledger/store.ml", "backend/test/ledger_test.ml"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0006-phase-1-formalization-design.md",
+        "section": null,
+        "digest": "2933ef814760040322c82b45c6e23edcfe0666f4c474d43bb2f9a8fac0c32a5e",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "State вне git теряется при повреждении файла: копий нет",
+      "register": "fact",
+      "control": "sed -i 's/let\\* () = backup_existing path in/let\\* () = Ok () in/' backend/sova_ledger/store.ml",
+      "waiver": null
+    },
+    {
+      "id": "auth-401-502-split",
+      "text": "Auth различает недоступность Doska (502) и отвергнутый токен (401): probe живости идёт перед валидацией",
+      "scope": [
+        "backend/sova_api/auth.ml", "backend/test/api_contract_test.sh"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0006-phase-1-formalization-design.md",
+        "section": null,
+        "digest": "2933ef814760040322c82b45c6e23edcfe0666f4c474d43bb2f9a8fac0c32a5e",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Падение Doska выдаётся как «войдите заново» — пользователь перелогинивается вместо ожидания",
+      "register": "fact",
+      "control": "sed -i 's/if not probe.Sova_doska.Client.reachable then/if false then/' backend/sova_api/auth.ml",
       "waiver": null
     }
   ]
