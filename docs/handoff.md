@@ -18,7 +18,9 @@
 4. `docs/adr/0003-same-origin-ui-and-rule-boundaries.md` — same-origin UI.
 5. `docs/adr/0004-observability-dashboard.md` — панель наблюдения.
 6. `docs/adr/0005-unified-system-model.md` — единая модель и целевая схема данных.
-7. `docs/architecture.md` — текущая архитектура и контракты.
+7. `docs/adr/0006-phase-1-formalization-design.md` — дизайн Ф1.
+8. `docs/analysis/gap-analysis-round-2.md` — что упустила первая критика.
+9. `docs/architecture.md` — текущая архитектура и контракты.
 8. `docs/decision-log.md` — хронология решений владельца.
 9. `docs/plan.md` — целевой план фаз и исторический MVP.
 10. `docs/open-questions.md` — нерешённые вопросы.
@@ -169,7 +171,9 @@ contract test проверяет форму интеграции, но не жи
 
 Целевой порядок — фазы ADR 0005 (`docs/plan.md`):
 
-1. Ф1 — формализация: provenance оценок, TTL-проекции, инварианты в тестах.
+1. Ф1 — формализация по дизайну ADR 0006: provenance, TTL-проекции,
+   honest budget bound, `used_tokens` как вывод, SQLite DDL; перед стартом —
+   Анализ-3 (живой прогон UI) и Анализ-4 (симуляция планировщика).
 2. Ф2 — Attention Broker: окна внимания и пакетные вопросы.
 3. Ф3 — калибровка: forecasts, forecast error, hunger P0/P1.
 4. Ф4 — SQLite solo-store, миграция, retention.
