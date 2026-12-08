@@ -102,7 +102,16 @@ let routes =
   ]
   @ (match web_root () with
     | Some root ->
-        [ Dream.get "/" (serve_index root); Dream.get "/**" (Dream.static root) ]
+        (* Статика без валидаторов: браузер кэширует эвристически и подсовывает
+           старый JS после деплоя. no-store гарантирует свежую версию. *)
+        let static_no_cache request =
+          let* response = Dream.static root request in
+          let () =
+            Dream.add_header response "Cache-Control" "no-cache, no-store, must-revalidate"
+          in
+          Lwt.return response
+        in
+        [ Dream.get "/" (serve_index root); Dream.get "/**" static_no_cache ]
     | None -> [])
 
 let handler request =
