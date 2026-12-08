@@ -230,7 +230,7 @@ li {
   place-items: center;
   align-content: center;
   gap: 14px;
-  background: var(--bg);
+  background: var(--background);
   animation: splash-release 6s forwards;
 }
 .splash-owl {
