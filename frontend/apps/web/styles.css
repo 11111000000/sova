@@ -20,7 +20,10 @@ body {
 
 main { max-width: 900px; margin: 0 auto; padding: 24px; }
 
-header p { color: var(--muted); margin-top: -8px; }
+header { display: flex; align-items: center; gap: 14px; }
+header .logo { width: 46px; height: 46px; flex: none; }
+header .brand h1 { margin: 0; font-size: 24px; letter-spacing: 0.3px; }
+header .brand p { color: var(--muted); margin: 2px 0 0; font-size: 13.5px; }
 
 section {
   background: var(--card);
@@ -214,4 +217,35 @@ li {
 .diagnostics dd {
   margin: 2px 0 0;
   overflow-wrap: anywhere;
+}
+
+/* Прелоадер: сова с тремя ритмами, видна до загрузки app.js. CSS сам
+   отпускает сплэш через 6 секунд — приложение не может «застрять» навсегда,
+   даже если module не выполнится. */
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  background: var(--bg);
+  animation: splash-release 6s forwards;
+}
+.splash-owl {
+  width: 96px;
+  height: 96px;
+  animation: owl-pulse 1.8s ease-in-out infinite;
+}
+.splash-title { font-size: 26px; font-weight: 700; letter-spacing: 0.5px; }
+.splash-hint { color: var(--muted); font-size: 14px; }
+@keyframes owl-pulse {
+  50% { transform: scale(0.94); opacity: 0.65; }
+}
+@keyframes splash-release {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-owl { animation: none; }
 }

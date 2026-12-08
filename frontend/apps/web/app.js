@@ -606,3 +606,7 @@ if (storedToken() === "") {
   showApp();
   showRoute(routeFromHash());
 }
+/* Прелоадер отпускает экран, как только приложение собралось. CSS-анимация
+   страхует случай, когда module не выполнился вовсе. */
+const splash = document.getElementById("splash");
+if (splash !== null) splash.remove();
