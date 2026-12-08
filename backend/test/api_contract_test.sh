@@ -125,6 +125,34 @@ assert body["status"] == "ok"
 assert body["service"] == "Sova"
 PY
 
+# Публичная конфигурация входа: origin источника, ничего секретного
+curl -fsS "http://127.0.0.1:$sova_port/api/v1/config" > "$work/config.json"
+python3 - "$work/config.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert isinstance(body["doska_origin"], str) and body["doska_origin"] != ""
+PY
+
+# Диагностика на прод-домене за auth: без токена — 401, а не слив путей
+set +e
+curl -sS -o "$work/diag-anon.body" -w '%{http_code}' "http://127.0.0.1:$sova_port/api/v1/system/diagnostics" > "$work/diag-anon.status"
+diag_anon=$(cat "$work/diag-anon.status")
+set -e
+if [[ "$diag_anon" != 401 ]]; then
+  echo "diagnostics без auth: HTTP $diag_anon (ожидался 401)" >&2
+  cat "$work/diag-anon.body" >&2
+  exit 1
+fi
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/system/diagnostics" > "$work/diag-auth.json"
+python3 - "$work/diag-auth.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert body["doska"]["reachable"] is True
+assert body["ledger"]["exists"] is False
+PY
+
 set +e
 curl -sS -H 'Authorization: Bearer test-token' -o "$work/tasks.body" -w '%{http_code}' "http://127.0.0.1:$sova_port/api/v1/doska/tasks" > "$work/tasks.status"
 tasks_status=$(cat "$work/tasks.status")
@@ -223,6 +251,31 @@ assert history["items"][0]["id"] == current["id"]
 assert history["items"][0]["bound_kind"] == "conservative_upper_bound"
 PY
 
+# Принятие плана: append-only факт в отдельном файле
+plan_id=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['id'])" "$work/plan.json")
+curl -fsS -H 'Authorization: Bearer test-token' -H 'content-type: application/json' \
+  -d "{\"plan_id\":\"$plan_id\"}" \
+  "http://127.0.0.1:$sova_port/api/v1/plans/accept" > "$work/accept.json"
+python3 - "$work/accept.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert body["type"] == "acceptance"
+assert body["plan_id"] != ""
+assert body["accepted_at"] > 0
+PY
+curl -fsS -H 'Authorization: Bearer test-token' \
+  "http://127.0.0.1:$sova_port/api/v1/plans/acceptances?limit=5" > "$work/acceptances.json"
+python3 - "$work/acceptances.json" "$plan_id" <<'PY'
+import json, sys
+list_file, plan_id = sys.argv[1], sys.argv[2]
+with open(list_file) as fh:
+    body = json.load(fh)
+assert body["count"] == 1
+assert body["items"][0]["plan_id"] == plan_id
+PY
+
+# WIP-лимит: политика человека обязана ограничивать advisory-план
 # WIP-лимит: политика человека обязана ограничивать advisory-план
 curl -fsS -H 'Authorization: Bearer test-token' -H 'content-type: application/json' \
   -d '{"max_active_tasks":1,"protected_tokens":10000,"default_token_p50":5000,"default_token_p80":12000}' \
@@ -264,6 +317,26 @@ backups_dir="$(dirname "$ledger")/backups"
 backup_count=$(ls "$backups_dir" 2>/dev/null | grep -c '\.bak$' || true)
 if [[ "$backup_count" -lt 1 ]]; then
   echo "backups: ожидалась хотя бы одна копия, найдено $backup_count" >&2
+  exit 1
+fi
+
+# Диагностика с факты ledger: окна и события посчитаны из v2-хранилища;
+# и повторно — без токена по-прежнему 401
+curl -fsS -H 'Authorization: Bearer test-token' "http://127.0.0.1:$sova_port/api/v1/system/diagnostics" > "$work/diag-auth2.json"
+python3 - "$work/diag-auth2.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as file:
+    body = json.load(file)
+assert body["ledger"]["windows"] == 1
+assert body["ledger"]["usage_events"] == 1
+assert body["doska"]["reachable"] is True
+PY
+set +e
+curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$sova_port/api/v1/system/diagnostics" > "$work/diag-anon2.status"
+diag_anon2=$(cat "$work/diag-anon2.status")
+set -e
+if [[ "$diag_anon2" != 401 ]]; then
+  echo "diagnostics повторно без auth: HTTP $diag_anon2 (ожидался 401)" >&2
   exit 1
 fi
 

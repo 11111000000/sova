@@ -9,7 +9,9 @@ import {
 } from "./vendor/index.js";
 
 const TOKEN_KEY = "sova_doska_token";
-const DOSKA_ORIGIN =
+// Origin источника входа приходит с сервера (/api/v1/config). До ответа —
+// локальное умолчание для разработки; зашивать прод-домен в код больше не нужно.
+let loginOrigin =
   window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
     ? "http://127.0.0.1:8500"
     : "https://doska.sibres.tech";
@@ -34,6 +36,8 @@ const elements = {
   refresh: document.querySelector("#refresh"),
   planStatus: document.querySelector("#plan-status"),
   planError: document.querySelector("#plan-error"),
+  accept: document.querySelector("#accept"),
+  planAccepted: document.querySelector("#plan-accepted"),
   planDegraded: document.querySelector("#plan-degraded"),
   plan: document.querySelector("#plan"),
   explanation: document.querySelector("#explanation"),
@@ -169,6 +173,9 @@ function badge(parent, text, tone) {
 /* ---------- Сейчас: план и история ---------- */
 
 function renderPlan(plan) {
+  currentPlanId = plan.id;
+  elements.accept.hidden = false;
+  elements.planAccepted.hidden = true;
   const degradedNote =
     plan.degraded.includes("tasks_truncated")
       ? "Doska отдала не все задачи: план построен по неполной картине."
@@ -242,6 +249,26 @@ function renderHistory(history) {
   }
 }
 
+let currentPlanId = null;
+
+function renderAcceptance(acceptances) {
+  const record = acceptances.items.find((item) => item.plan_id === currentPlanId);
+  if (record) {
+    elements.accept.hidden = true;
+    elements.planAccepted.hidden = false;
+    elements.planAccepted.textContent = `Принято: ${formatEpochSeconds(record.accepted_at)}`;
+  } else {
+    elements.accept.hidden = currentPlanId === null;
+    elements.planAccepted.hidden = true;
+  }
+  if (acceptances.total > 0) {
+    elements.historyNote.hidden = false;
+    const base = elements.historyNote.textContent;
+    const acceptanceNote = `принято планов: ${acceptances.total}`;
+    elements.historyNote.textContent = base === "" ? acceptanceNote : `${base} · ${acceptanceNote}`;
+  }
+}
+
 async function loadNow() {
   setStatus("now", "Sova читает Doska и строит план...");
   showError("now", "");
@@ -254,7 +281,10 @@ async function loadNow() {
     setStatus("now", blockedByWindows ? "План пуст: добавьте токенное окно во вкладке «Ресурсы»." : `План ${plan.id} построен.`);
     const history = unwrap("now", await client.plans(20));
     renderHistory(history);
+    const acceptances = unwrap("now", await client.acceptances(50));
+    renderAcceptance(acceptances);
   } catch (error) {
+    currentPlanId = null;
     setStatus("now", "Не удалось построить план.");
     showError("now", String(error));
     throw error;
@@ -501,6 +531,22 @@ window.addEventListener("hashchange", () => showRoute(routeFromHash()));
 
 /* ---------- События ---------- */
 
+elements.accept.addEventListener("click", async () => {
+  if (currentPlanId === null) return;
+  elements.accept.disabled = true;
+  try {
+    const record = unwrap("now", await client.acceptPlan(currentPlanId));
+    elements.accept.hidden = true;
+    elements.planAccepted.hidden = false;
+    elements.planAccepted.textContent = `Принято: ${formatEpochSeconds(record.accepted_at)}`;
+    setStatus("now", "Работа по плану зафиксирована — это факт, а не мнение.");
+  } catch (error) {
+    showError("now", String(error));
+  } finally {
+    elements.accept.disabled = false;
+  }
+});
+
 elements.refresh.addEventListener("click", () => {
   if (refreshTimer !== null) clearTimeout(refreshTimer);
   void refreshTick();
@@ -535,7 +581,7 @@ elements.windowForm.addEventListener("submit", async (event) => {
 
 elements.login.addEventListener("click", () => {
   const returnTo = encodeURIComponent(window.location.origin);
-  window.location.href = `${DOSKA_ORIGIN}/auth/mattermost?return_to=${returnTo}`;
+  window.location.href = `${loginOrigin}/auth/mattermost?return_to=${returnTo}`;
 });
 
 function localTimeToSeconds(value) {
@@ -545,6 +591,15 @@ function localTimeToSeconds(value) {
 }
 
 /* ---------- Запуск ---------- */
+
+void (async () => {
+  try {
+    const cfg = unwrap(null, await client.config());
+    loginOrigin = cfg.doska_origin;
+  } catch {
+    // Сервер без конфигурации — остаётся локальное умолчание.
+  }
+})();
 
 const incomingToken = tokenFromFragment();
 clearTokenFragment();

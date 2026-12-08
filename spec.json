@@ -321,7 +321,7 @@
     },
     {
       "id": "system-diagnostics-honest",
-      "text": "Диагностика без auth-guard честно сообщает живость Doska по HEAD-пробе и существование ledger-файла",
+      "text": "Диагностика за auth-guard на прод-домене честно сообщает живость Doska по HEAD-пробе и состояние ledger по факту (счётчики окон и событий); публично только /healthz",
       "scope": [
         "backend/sova_doska/client.ml", "backend/sova_api/diagnostics.ml",
         "backend/test/api_contract_test.sh"
@@ -630,6 +630,35 @@
       "falsifier": "Падение Doska выдаётся как «войдите заново» — пользователь перелогинивается вместо ожидания",
       "register": "fact",
       "control": "sed -i 's/if not probe.Sova_doska.Client.reachable then/if false then/' backend/sova_api/auth.ml",
+      "waiver": null
+    },
+    {
+      "id": "plan-acceptance-signal",
+      "text": "Принятие плана — append-only факт в plan-acceptances.jsonl с endpoint'ами POST /plans/accept и GET /plans/acceptances; это первая измеряемая метрика пользы advisory-плана",
+      "scope": [
+        "backend/sova_api/history.ml", "backend/sova_api/server.ml",
+        "backend/test/api_contract_test.sh", "frontend/apps/web/app.js"
+      ],
+      "source": {
+        "kind": "madr",
+        "path": "docs/adr/0007-production-deployment-and-single-tenant.md",
+        "section": null,
+        "digest": "a8e4131ea9e05a4a7b2cc3354b604edcd25ff2012e0a5fedd61806a80a51ee38",
+        "review": null
+      },
+      "owner": "Peter",
+      "risk": "medium",
+      "archived": false,
+      "risks": [],
+      "requirements": [
+        {
+          "kind": "verifier",
+          "spec": "nix develop -c dune runtest --root backend"
+        }
+      ],
+      "falsifier": "Польза advisory-плана не измеряется: система не знает, сработал совет или нет",
+      "register": "fact",
+      "control": "sed -i 's|/api/v1/plans/accept\"|/api/v1/plans/accept-broken\"|' backend/sova_api/server.ml",
       "waiver": null
     }
   ]

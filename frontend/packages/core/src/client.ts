@@ -1,11 +1,14 @@
 import type {
   DoskaTask,
   DoskaTasksResponse,
+  PlanAcceptance,
+  PlanAcceptancesList,
   PlanHistoryList,
   PlanVersion,
   ResourceLedger,
   ResourcePolicy,
   ResourceWindow,
+  SovaConfig,
   SystemDiagnostics,
   UsageReport,
 } from "./types.js";
@@ -32,6 +35,22 @@ export class SovaClient {
 
   async version(): Promise<Result<Record<string, unknown>>> {
     return this.requestJson("/api/v1/version");
+  }
+
+  async config(): Promise<Result<SovaConfig>> {
+    return this.requestJson("/api/v1/config");
+  }
+
+  async acceptPlan(planId: string): Promise<Result<PlanAcceptance>> {
+    return this.requestJson("/api/v1/plans/accept", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ plan_id: planId }),
+    });
+  }
+
+  async acceptances(limit = 50): Promise<Result<PlanAcceptancesList>> {
+    return this.requestJson(`/api/v1/plans/acceptances?limit=${limit}`);
   }
 
   async plan(input: unknown): Promise<Result<PlanVersion>> {
