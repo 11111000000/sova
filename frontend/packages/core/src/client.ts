@@ -30,7 +30,9 @@ export class SovaClient {
   constructor(options: SovaClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, "");
     this.token = options.token ?? "";
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    // Глобальный fetch обязан вызываться с Window-контекстом: вызов через
+    // поле класса теряет this и падает «Illegal invocation» в браузере.
+    this.fetchImpl = options.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   }
 
   async version(): Promise<Result<Record<string, unknown>>> {
