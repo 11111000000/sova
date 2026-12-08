@@ -90,4 +90,20 @@ curl -fsS -X OPTIONS -H 'Origin: http://127.0.0.1:8610' \
 tr -d '\r' <"$work/preflight.headers" >"$work/preflight.clean"
 grep -qi '^access-control-allow-origin: http://127.0.0.1:8610$' "$work/preflight.clean"
 
+# Анализ-3 (автоматизированная часть): реальный Chromium выполняет страницу.
+# Падение ES-модуля (дубль декларации, битый импорт) не ловится curl'ом.
+CHROMIUM=${CHROMIUM:-/run/current-system/sw/bin/chromium}
+"$CHROMIUM" --headless=new --disable-gpu --no-sandbox --enable-logging=stderr \
+  --virtual-time-budget=10000 --dump-dom "http://127.0.0.1:$port/#token=probe" \
+  >"$work/dom.html" 2>"$work/console.log"
+if ! grep -q '<div id="app" data-app' "$work/dom.html"; then
+  echo "модуль app.js не выполнился: showApp не сработал" >&2
+  grep -iE 'CONSOLE' "$work/console.log" | head -5 >&2
+  exit 1
+fi
+if grep -qiE 'CONSOLE.*(SyntaxError|uncaught|already been declared)' "$work/console.log"; then
+  echo "ошибки JS на странице — см. console.log" >&2
+  exit 1
+fi
+
 printf 'web wiring ok\n'
