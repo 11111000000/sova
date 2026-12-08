@@ -29,7 +29,12 @@ let append path plan_json =
     output_string oc (Yojson.Safe.to_string plan_json ^ "\n");
     close_out oc;
     Ok ()
-  with Sys_error error -> Error error
+  with
+  | Sys_error error -> Error error
+  | Unix.Unix_error (error, action, target) ->
+      (* EACCES на state-каталоге не должен ронять advisory-план с 500:
+         журнал — best effort, отказ уходит в Error и журнал сервера. *)
+      Error (Printf.sprintf "%s %s: %s" action target (Unix.error_message error))
 
 let read path =
   if not (Sys.file_exists path) then Ok []
