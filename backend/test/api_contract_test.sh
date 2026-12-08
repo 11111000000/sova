@@ -276,7 +276,6 @@ assert body["items"][0]["plan_id"] == plan_id
 PY
 
 # WIP-лимит: политика человека обязана ограничивать advisory-план
-# WIP-лимит: политика человека обязана ограничивать advisory-план
 curl -fsS -H 'Authorization: Bearer test-token' -H 'content-type: application/json' \
   -d '{"max_active_tasks":1,"protected_tokens":10000,"default_token_p50":5000,"default_token_p80":12000}' \
   "http://127.0.0.1:$sova_port/api/v1/resources/policy" > "$work/policy-wip.json"
@@ -369,6 +368,42 @@ with open(sys.argv[1]) as file:
     body = json.load(file)
 assert body["degraded"] == ["tasks_truncated"]
 PY
+
+# Журнал не блокирует совет: недоступный путь истории не роняет план
+mkdir -p "$work/ro-history"
+chmod 555 "$work/ro-history"
+sova2_port=$((sova_port + 1))
+DOSKA_URL="http://127.0.0.1:$doska_port" \
+DOSKA_TOKEN="test-token" \
+SOVA_LEDGER_PATH="$work/ledger2.json" \
+SOVA_PLAN_HISTORY_PATH="$work/ro-history/plans.jsonl" \
+"$exe" serve --port "$sova2_port" >"$work/sova2.log" 2>&1 &
+sova2_pid=$!
+ready2=false
+for _ in $(seq 1 100); do
+  if curl -fsS "http://127.0.0.1:$sova2_port/healthz" >/dev/null 2>&1; then ready2=true; break; fi
+  sleep 0.1
+done
+if [[ "$ready2" != true ]]; then
+  echo "Второй Sova не поднялся" >&2
+  exit 1
+fi
+set +e
+curl -sS -H 'Authorization: Bearer test-token' -o "$work/plan-resilient.body" -w '%{http_code}' \
+  -X POST -H 'content-type: application/json' \
+  -d '{"tasks":[{"source":"doska","external_id":"x","ref":"X-1","title":"X","status":"todo","priority":"p2","due_at":null,"token_p50":1000,"token_p80":2000,"assignee_id":null}],"windows":[{"id":"w","provider":"p","kind":"manual","starts_at":1,"ends_at":9999999999,"capacity_tokens":100000}],"policy":{"max_active_tasks":2,"protected_tokens":0,"default_token_p50":1000,"default_token_p80":2000}}' \
+  "http://127.0.0.1:$sova2_port/api/v1/plan" > "$work/plan-resilient.status"
+resilient_status=$(cat "$work/plan-resilient.status")
+set -e
+if [[ "$resilient_status" != 200 ]]; then
+  echo "План с недоступным журналом: HTTP $resilient_status (ожидался 200)" >&2
+  cat "$work/plan-resilient.body" >&2
+  exit 1
+fi
+grep -q '"ref":"X-1"' "$work/plan-resilient.body"
+kill "$sova2_pid" 2>/dev/null || true
+wait "$sova2_pid" 2>/dev/null || true
+chmod 755 "$work/ro-history"
 
 # Анализ-3, фаза «Doska недоступен»: 502, а не тишина и не «войдите заново»
 kill "$fake_pid" 2>/dev/null || true
