@@ -89,3 +89,76 @@ let list_handler request =
             ("skipped", `Int skipped);
             ("items", `List (List.rev taken));
           ])
+
+(* Приятие плана — отдельный append-only факт в собственном файле: строки
+   acceptance не смешиваются с версиями планов, чтобы история решений
+   оставалась чистой. Principal пока не известен (нет Doska /me) — файл
+   solo-режима, это зафиксировано в ADR 0007. *)
+let acceptances_path () =
+  match Sys.getenv_opt "SOVA_PLAN_ACCEPTANCES_PATH" with
+  | Some path when String.trim path <> "" -> String.trim path
+  | _ ->
+      Filename.concat
+        (Filename.dirname (default_path ()))
+        "plan-acceptances.jsonl"
+
+let accept_handler request =
+  let ( let* ) promise callback = Lwt.bind promise callback in
+  let* body = Dream.body request in
+  match Yojson.Safe.from_string body with
+  | exception Yojson.Json_error message ->
+      respond ~status:`Bad_Request (error_json ("тело не разобрано: " ^ message))
+  | json -> (
+      match Yojson.Safe.Util.member "plan_id" json with
+      | `String plan_id when String.trim plan_id <> "" ->
+          let record =
+            `Assoc
+              [
+                ("type", `String "acceptance");
+                ("plan_id", `String plan_id);
+                ("accepted_at", `Float (Unix.gettimeofday ()));
+              ]
+          in
+          (match append (acceptances_path ()) record with
+          | Ok () -> respond record
+          | Error message ->
+              respond ~status:`Internal_Server_Error (error_json message))
+      | _ ->
+          respond ~status:`Bad_Request (error_json "plan_id: ожидалась непустая строка"))
+
+(* Список приятий: новейшие первыми, битые строки считаются, не прячутся. *)
+let list_acceptances_handler request =
+  let limit =
+    match Dream.query request "limit" with
+    | Some value -> (
+        match int_of_string_opt value with
+        | Some number when number > 0 -> min number 200
+        | _ -> 50)
+    | None -> 50
+  in
+  let path = acceptances_path () in
+  match read path with
+  | Error message -> respond ~status:`Internal_Server_Error (error_json message)
+  | Ok lines -> (
+      let total = List.length lines in
+      let parsed, skipped =
+        List.rev lines
+        |> List.fold_left
+          (fun (items, bad) line ->
+            if String.trim line = "" then (items, bad + 1)
+            else (
+              match Yojson.Safe.from_string line with
+              | json -> (json :: items, bad)
+              | exception _ -> (items, bad + 1)))
+          ([], 0)
+      in
+      let taken = List.filteri (fun index _ -> index < limit) parsed in
+      respond
+        (`Assoc
+          [
+            ("count", `Int (List.length taken));
+            ("total", `Int (List.length parsed));
+            ("truncated", `Bool (total > List.length parsed));
+            ("skipped", `Int skipped);
+            ("items", `List taken);
+          ]))

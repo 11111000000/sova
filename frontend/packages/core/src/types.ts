@@ -154,6 +154,24 @@ export interface UsageReport {
   recent_events: UsageEventView[];
 }
 
+export interface PlanAcceptance {
+  type: "acceptance";
+  plan_id: string;
+  accepted_at: number;
+}
+
+export interface PlanAcceptancesList {
+  count: number;
+  total: number;
+  truncated: boolean;
+  skipped: number;
+  items: PlanAcceptance[];
+}
+
+export interface SovaConfig {
+  doska_origin: string;
+}
+
 export interface PlanHistoryList {
   count: number;
   total: number;

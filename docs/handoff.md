@@ -19,8 +19,10 @@
 5. `docs/adr/0004-observability-dashboard.md` — панель наблюдения.
 6. `docs/adr/0005-unified-system-model.md` — единая модель и целевая схема данных.
 7. `docs/adr/0006-phase-1-formalization-design.md` — дизайн Ф1.
-8. `docs/analysis/gap-analysis-round-2.md` — что упустила первая критика.
-9. `docs/architecture.md` — текущая архитектура и контракты.
+8. `docs/adr/0007-production-deployment-and-single-tenant.md` — прод-деплой
+   на sova.sibres.tech и single-tenant доверие.
+9. `docs/analysis/gap-analysis-round-2.md` — что упустила первая критика.
+10. `docs/architecture.md` — текущая архитектура и контракты.
 8. `docs/decision-log.md` — хронология решений владельца.
 9. `docs/plan.md` — целевой план фаз и исторический MVP.
 10. `docs/open-questions.md` — нерешённые вопросы.
@@ -105,6 +107,10 @@ sh scripts/check_web_wiring.sh
 Evidence `.math/` не коммитится. Спецификация — `spec.json`; её не правят
 руками. Изменяют через `mathc add`, `mathc amend`, `mathc archive`.
 
+Прод: https://sova.sibres.tech — деплой командой
+`~/Projects/AngaraConfig/bin/rebuild-sova.sh` (build + restart sova.service),
+single-tenant по estate-доверию (ADR 0007). Diagnostics на проде за auth.
+
 Запуск сервера:
 
 ```sh
@@ -155,6 +161,8 @@ contract test проверяет форму интеграции, но не жи
 17. `ledger-derived-usage-migrations`
 18. `ledger-backup-rotation`
 19. `auth-401-502-split`
+20. `system-diagnostics-gated` (прод-домен: за auth, /healthz публичный)
+21. `plan-acceptance-signal` (принятие плана — измеряемый факт)
 
 1. Изменил архитектуру или ADR — `mathc re-evaluate`.
 2. Новое правило — новый claim с verifier и control.

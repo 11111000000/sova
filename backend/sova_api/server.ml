@@ -44,6 +44,16 @@ let web_root () =
   in
   List.find_opt has_index candidates
 
+(* Публичная конфигурация: только origin источника входа. Секретов и путей
+   здесь нет — без неё UI не знает, куда вести человека на вход. Origin
+   переопределяется SOVA_DOSKA_ORIGIN; умолчание — estate-домен. *)
+let doska_origin () =
+  match Sys.getenv_opt "SOVA_DOSKA_ORIGIN" with
+  | Some value when String.trim value <> "" -> String.trim value
+  | _ -> "https://doska.sibres.tech"
+
+let config _request = respond (`Assoc [ ("doska_origin", `String (doska_origin ())) ])
+
 (* Dream.static отклоняет пустой путь, поэтому корень отдаём явно. *)
 let serve_index root _request =
   let path = Filename.concat root "index.html" in
@@ -64,9 +74,10 @@ let routes =
   [
     Dream.get "/healthz" healthz;
     Dream.get "/api/v1/version" version;
-    (* Без auth-guard намеренно: сервер слушает только 127.0.0.1, а
-       диагностика нужна именно тогда, когда вход через Doska сломан. *)
-    Dream.get "/api/v1/system/diagnostics" Diagnostics.handler;
+    (* На прод-домене диагностика за auth-guard: она называет пути и
+       доступность инфраструктуры. Живость для всех — /healthz. *)
+    Dream.get "/api/v1/system/diagnostics" (Auth.require_doska_user Diagnostics.handler);
+    Dream.get "/api/v1/config" config;
     Dream.post "/api/v1/plan" (Auth.require_doska_user plan);
     Dream.get "/api/v1/doska/tasks" (Auth.require_doska_user Doska.tasks);
     Dream.get "/api/v1/doska/plan" (Auth.require_doska_user Doska.plan);
@@ -78,6 +89,10 @@ let routes =
     Dream.options "/api/v1/resources/policy" Cors.preflight;
     Dream.get "/api/v1/resources/usage-report" (Auth.require_doska_user Resources.usage_report);
     Dream.get "/api/v1/plans" (Auth.require_doska_user History.list_handler);
+    Dream.post "/api/v1/plans/accept" (Auth.require_doska_user History.accept_handler);
+    Dream.get "/api/v1/plans/acceptances" (Auth.require_doska_user History.list_acceptances_handler);
+    Dream.options "/api/v1/plans/accept" Cors.preflight;
+    Dream.options "/api/v1/plans/acceptances" Cors.preflight;
     Dream.options "/api/v1/resources/usage-report" Cors.preflight;
     Dream.options "/api/v1/plans" Cors.preflight;
     Dream.get "/api/v1/resources/ledger" (Auth.require_doska_user Resources.ledger);

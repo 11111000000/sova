@@ -99,3 +99,11 @@ Doska-конфигурация сервера — только `DOSKA_URL`. Да
 - `docs/adr/0002-math-coding.md` — включение math-coding.
 - `AGENTS.md` — правила разработки и math-coding.
 - `frontend/PRACTICES.md` — стандарт фронтенда.
+
+## Прод (sova.sibres.tech)
+
+Sova развёрнута на https://sova.sibres.tech — вход через Mattermost
+(токен выпускает Doska). Деплой: `~/Projects/AngaraConfig/bin/rebuild-sova.sh`
+— собирает пакет из main, обновляет symlink и статику, рестартует
+sova.service. Single-tenant по estate-доверию (ADR 0007); диагностика —
+за auth, публично только /healthz.
