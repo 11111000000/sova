@@ -68,6 +68,17 @@ const elements = {
   diagnostics: document.querySelector("#diagnostics"),
 };
 
+/* Скелетоны: список ждёт данных visibly, а не текстом в строке статуса. */
+function skeletons(parent, count = 3, height = 44) {
+  parent.replaceChildren();
+  for (let index = 0; index < count; index += 1) {
+    const box = document.createElement("div");
+    box.className = "skeleton";
+    box.style.height = `${height}px`;
+    parent.append(box);
+  }
+}
+
 const statusLabels = {
   backlog: "бэклог",
   todo: "к работе",
@@ -268,6 +279,7 @@ function renderAcceptance(acceptances) {
 async function loadNow() {
   setStatus("now", "Sova читает Doska и строит план...");
   showError("now", "");
+  skeletons(elements.historyList, 2, 40);
   try {
     const plan = unwrap("now", await client.doskaPlan());
     renderPlan(plan);
@@ -326,18 +338,20 @@ function renderUsageReport(report) {
     elements.timeline.append(row);
   }
   for (const event of report.recent_events) {
-    const tr = document.createElement("tr");
-    const cells = [
-      formatEpochSeconds(event.started_at),
-      `${event.source}/${event.external_id}`,
-      event.provider,
-      `${formatTokens(event.total_tokens)} (вход ${formatTokens(event.input_tokens)} + выход ${formatTokens(event.output_tokens)})`,
-    ];
-    for (const text of cells) {
-      const td = document.createElement("td");
-      td.textContent = text;
-      tr.append(td);
-    }
+  const tr = document.createElement("tr");
+  const cells = [
+    formatEpochSeconds(event.started_at),
+    `${event.source}/${event.external_id}`,
+    event.provider,
+    `${formatTokens(event.total_tokens)} (вход ${formatTokens(event.input_tokens)} + выход ${formatTokens(event.output_tokens)})`,
+  ];
+  const labels = ["начало", "задача", "провайдер", "токены"];
+  cells.forEach((text, index) => {
+    const td = document.createElement("td");
+    td.textContent = text;
+    td.dataset.label = labels[index];
+    tr.append(td);
+  });
     elements.usageBody.append(tr);
   }
 }
@@ -401,6 +415,8 @@ function renderTasks(tasks) {
 async function loadTasks() {
   setStatus("tasks", "Читаю задачи Doska...");
   showError("tasks", "");
+  skeletons(elements.taskGroups, 3, 64);
+  skeletons(elements.statusCounters, 5, 40);
   try {
     const tasks = unwrap("tasks", await client.doskaTasks());
     renderTasks(tasks);
@@ -596,6 +612,10 @@ void (async () => {
     // Сервер без конфигурации — остаётся локальное умолчание.
   }
 })();
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
 
 const incomingToken = tokenFromFragment();
 clearTokenFragment();

@@ -1,0 +1,19 @@
+{
+  "name": "Sova — планировщик ритма",
+  "short_name": "Sova",
+  "description": "Advisory-план по задачам Doska с учётом токенных окон и внимания человека.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#11141a",
+  "theme_color": "#11141a",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "./icon-owl.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

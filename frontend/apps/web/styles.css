@@ -249,3 +249,77 @@ li {
 @media (prefers-reduced-motion: reduce) {
   .splash-owl { animation: none; }
 }
+
+/* ---- Мобильный каркас: нижняя навигация, safe-area, тап-таргеты ---- */
+body { -webkit-tap-highlight-color: transparent; }
+.nav-ico { width: 18px; height: 18px; }
+button:active { transform: scale(0.98); }
+a:active { opacity: 0.7; }
+
+@media (max-width: 767px) {
+  main { padding: 14px 14px calc(88px + env(safe-area-inset-bottom)); }
+  #main-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    flex-wrap: nowrap;
+    gap: 0;
+    margin: 0;
+    background: #14171e;
+    border-top: 1px solid var(--border);
+    padding: 4px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+  #main-nav a {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    gap: 3px;
+    min-height: 48px;
+    padding: 4px 0;
+    border-radius: 10px;
+    border-color: transparent;
+  }
+  #main-nav a[aria-current="page"] { background: #182031; }
+  .nav-ico { width: 22px; height: 22px; }
+  button, input, select { min-height: 44px; }
+  header .logo { width: 36px; height: 36px; }
+  header .brand h1 { font-size: 20px; }
+  header .brand p { display: none; }
+}
+
+@media (max-width: 640px) {
+  main { padding-top: 14px; }
+  #usage-events thead { display: none; }
+  #usage-events, #usage-events tbody, #usage-events tr, #usage-events td { display: block; width: auto; }
+  #usage-events tr {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+  }
+  #usage-events td { border: none; padding: 3px 0; }
+  #usage-events td::before { content: attr(data-label) ": "; color: var(--muted); }
+  #usage-events td:first-child::before { content: none; }
+}
+
+section:not([hidden]) { animation: route-in 0.16s ease-out; }
+@keyframes route-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+.skeleton {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: linear-gradient(90deg, #171b24 25%, #1e2530 37%, #171b24 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.2s infinite;
+}
+@keyframes shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, section:not([hidden]) { animation: none; }
+}

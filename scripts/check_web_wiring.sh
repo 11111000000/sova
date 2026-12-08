@@ -83,6 +83,13 @@ curl -fsS "http://127.0.0.1:$port/vendor/client.js" >"$work/vendor-client.js"
 grep -q 'SovaClient' "$work/vendor-client.js"
 curl -fsS "http://127.0.0.1:$port/styles.css" >/dev/null
 
+# PWA: манифест, service worker и иконка отдаются статикой
+curl -fsS "http://127.0.0.1:$port/manifest.json" >"$work/manifest.json"
+grep -q '"display": "standalone"' "$work/manifest.json"
+curl -fsS "http://127.0.0.1:$port/sw.js" >"$work/sw.js"
+grep -q 'sova-static' "$work/sw.js"
+curl -fsS "http://127.0.0.1:$port/icon-owl.svg" | grep -q '<svg'
+
 # Preflight отражает разрешённый origin, а не зашитый localhost
 curl -fsS -X OPTIONS -H 'Origin: http://127.0.0.1:8610' \
   -D "$work/preflight.headers" -o /dev/null \

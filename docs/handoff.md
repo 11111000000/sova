@@ -64,7 +64,8 @@
 - Doska adapter;
 - Resource Ledger;
 - live Doska endpoints;
-- минимальный web UX;
+- минимальный web UX → мобильный: нижняя навигация, safe-area, PWA
+  (manifest + service worker), скелетоны, анализ-3 автоматизирован;
 - OCaml/Alcotest тесты;
 - frontend typecheck/tests/build;
 - HTTP contract test с fake Doska;
