@@ -55,8 +55,10 @@ fi
 curl -fsS "http://127.0.0.1:$port/" >"$work/index.html"
 grep -q '<title>Sova' "$work/index.html"
 
-# app.js использует core-клиент и не дублирует собственный requestJson
+# app.js синтаксически валиден и использует core-клиент, а не свой HTTP-слой:
+# дубликат декларации здесь валит весь ES-модуль — и кнопки «умирают» молча.
 curl -fsS "http://127.0.0.1:$port/app.js" >"$work/app.js"
+node --check "$work/app.js"
 grep -q './vendor/index.js' "$work/app.js"
 grep -q 'SovaClient' "$work/app.js"
 if grep -q 'requestJson' "$work/app.js"; then

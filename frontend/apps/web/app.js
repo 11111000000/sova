@@ -159,10 +159,6 @@ function item(parent, primary, secondary, tertiary) {
   parent.append(li);
 }
 
-function formatHours(value) {
-  return `${Number(value.toFixed(1))} ч`;
-}
-
 function badge(parent, text, tone) {
   const span = document.createElement("span");
   span.className = `badge ${tone}`;
