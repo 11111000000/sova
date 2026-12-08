@@ -134,6 +134,11 @@ export DOSKA_URL="..."
 UI не имитируй: она подтверждается только входом человека. Fake-server
 contract test проверяет форму интеграции, но не живой доступ.
 
+Локальный вход через Mattermost работает: origin `http://127.0.0.1:8610`
+(и `localhost:8610`) уже в `DOSKA_AUTH_RETURN_ORIGINS` на стороне Doska
+(`services/doska.nix`, estate-allowlist). Для нового окружения — сначала
+добавь origin туда, потом проверь, что старт входа даёт 302 на согласие.
+
 ## Как работать по math-coding
 
 Статус на 2026-12-07: `mathc run` — green по двадцати активным claims. uncovered
